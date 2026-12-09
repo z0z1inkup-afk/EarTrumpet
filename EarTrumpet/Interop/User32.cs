@@ -262,6 +262,12 @@ namespace EarTrumpet.Interop
         internal const int RIM_TYPEMOUSE = 0x0;
         internal const int RI_MOUSE_WHEEL = 0x0400;
 
+        internal const int SW_HIDE = 0;
+        internal const int SW_SHOWNOACTIVATE = 4;
+
+        [DllImport("user32.dll")]
+        internal static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
         [DllImport("user32.dll", PreserveSig = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool SetForegroundWindow(IntPtr hWnd);

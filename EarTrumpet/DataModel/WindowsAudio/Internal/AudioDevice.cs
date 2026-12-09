@@ -236,12 +236,18 @@ namespace EarTrumpet.DataModel.WindowsAudio.Internal
             Trace.WriteLine($"AudioDevice DevicePropertiesChanged {_id}");
 
             _device = dev;
+            _sessions?.UpdateDevice(dev);
             ReadProperties();
 
             _dispatcher.Invoke((Action)(() =>
             {
                 RaisePropertyChanged(nameof(DisplayName));
             }));
+        }
+
+        public void RefreshSessionsIfEmpty()
+        {
+            _sessions?.RefreshIfEmpty();
         }
 
         public void AddFilter(Func<ObservableCollection<IAudioDeviceSession>, ObservableCollection<IAudioDeviceSession>> filter)

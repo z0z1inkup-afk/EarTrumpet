@@ -28,6 +28,7 @@ namespace EarTrumpet.DataModel.WindowsAudio.Internal
                 if (value != _default)
                 {
                     SetDefaultDevice(value, ERole.eMultimedia);
+                    SetDefaultDevice(value, ERole.eCommunications);
                     DefaultChanged?.Invoke(this, Default);
                 }
             }

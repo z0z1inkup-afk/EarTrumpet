@@ -140,10 +140,105 @@
                     </Style.Triggers>
                 </Style>
             </Border.Style>
-            <ListView Name="AppList"
-                      Margin="{StaticResource VolumeAppListMargin}"
-                      AutomationProperties.Name="{x:Static resx:Resources.AppsListAccessibleText}"
-                      ItemsSource="{Binding Device.Apps, Mode=OneWay}" />
+            <StackPanel>
+                <ListView x:Name="AppList"
+                          Margin="{StaticResource VolumeAppListMargin}"
+                          AllowDrop="True"
+                          AutomationProperties.Name="{x:Static resx:Resources.AppsListAccessibleText}"
+                          DragOver="AppList_DragOver"
+                          Drop="AppList_Drop"
+                          ItemsSource="{Binding Device.VisibleApps, Mode=OneWay}"
+                          PreviewMouseLeftButtonDown="AppList_PreviewMouseLeftButtonDown"
+                          PreviewMouseMove="AppList_PreviewMouseMove" />
+
+                <StackPanel Margin="0,2,0,4">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Visibility" Value="Visible" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Device.HasHiddenApps}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+
+                    <Button Margin="0"
+                            Padding="12,8"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            Height="Auto"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Command="{Binding Device.ToggleHiddenAppsCommand}"
+                            Focusable="False"
+                            Style="{x:Null}">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Bd"
+                                        Padding="{TemplateBinding Padding}"
+                                        Background="{TemplateBinding Background}">
+                                    <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#15FFFFFF" />
+                                    </Trigger>
+                                    <Trigger Property="IsPressed" Value="True">
+                                        <Setter TargetName="Bd" Property="Background" Value="#25FFFFFF" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       VerticalAlignment="Center"
+                                       FontSize="12"
+                                       Opacity="0.75"
+                                       Text="{Binding Device.HiddenAppsCount, StringFormat='已隐藏的应用 ({0})'}"
+                                       TextTrimming="CharacterEllipsis"
+                                       Theme:Brush.Foreground="Text" />
+                            <TextBlock Grid.Column="1"
+                                       Margin="8,0,0,0"
+                                       VerticalAlignment="Center"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="10"
+                                       Opacity="0.75"
+                                       Theme:Brush.Foreground="Text">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="&#xE70D;" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Device.IsHiddenExpanded}" Value="True">
+                                                <Setter Property="Text" Value="&#xE70E;" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </Button>
+
+                    <ListView x:Name="HiddenAppList"
+                              Margin="{StaticResource VolumeAppListMargin}"
+                              ItemsSource="{Binding Device.HiddenApps, Mode=OneWay}">
+                        <ListView.Style>
+                            <Style BasedOn="{StaticResource {x:Type ListView}}" TargetType="ListView">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Device.IsHiddenExpanded}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ListView.Style>
+                    </ListView>
+                </StackPanel>
+            </StackPanel>
         </Border>
     </Grid>
 </UserControl>

@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Threading;
 
 namespace EarTrumpet.DataModel.WindowsAudio.Internal
@@ -18,42 +20,191 @@ namespace EarTrumpet.DataModel.WindowsAudio.Internal
         private readonly List<IAudioDeviceSession> _movedSessions = new List<IAudioDeviceSession>();
         private IAudioSessionManager2 _sessionManager;
         private WeakReference<IAudioDevice> _parent;
+        private IMMDevice _device;
+        private readonly object _rebuildLock = new object();
+        private CancellationTokenSource _rebuildCts;
+        private bool _isRebuilding;
 
         public AudioDeviceSessionCollection(IAudioDevice parent, IMMDevice device, Dispatcher foregroundDispatcher)
         {
             _parent = new WeakReference<IAudioDevice>(parent);
+            _device = device;
             _dispatcher = foregroundDispatcher;
+            InitializeSessionManager();
+        }
+
+        private void InitializeSessionManager()
+        {
+            try
+            {
+                _sessionManager = _device.Activate<IAudioSessionManager2>();
+                _sessionManager.RegisterSessionNotification(this);
+                EnumerateCurrentSessions();
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"AudioDeviceSessionCollection Create dev={_device?.GetId()} {ex}");
+            }
+        }
+
+        private void EnumerateCurrentSessions()
+        {
+            if (_sessionManager == null) return;
+
+            var enumerator = _sessionManager.GetSessionEnumerator();
+            int count = enumerator.GetCount();
+            for (int i = 0; i < count; i++)
+            {
+                CreateAndAddSession(enumerator.GetSession(i));
+            }
+        }
+
+        public void UpdateDevice(IMMDevice newDevice)
+        {
+            if (newDevice != null)
+            {
+                _device = newDevice;
+            }
+        }
+
+        public void ScheduleRebuild(int delayMs = 450)
+        {
+            CancellationToken token;
+            lock (_rebuildLock)
+            {
+                _rebuildCts?.Cancel();
+                _rebuildCts?.Dispose();
+                _rebuildCts = new CancellationTokenSource();
+                token = _rebuildCts.Token;
+            }
+
+            Task.Run(async () =>
+            {
+                try
+                {
+                    await Task.Delay(delayMs, token);
+                    if (token.IsCancellationRequested) return;
+                    RebuildSessionManager();
+                }
+                catch (TaskCanceledException)
+                {
+                }
+                catch (Exception ex)
+                {
+                    Trace.WriteLine($"AudioDeviceSessionCollection ScheduleRebuild failed: {ex}");
+                }
+            });
+        }
+
+        public void RebuildSessionManager()
+        {
+            lock (_rebuildLock)
+            {
+                if (_isRebuilding || _device == null) return;
+                _isRebuilding = true;
+            }
 
             try
             {
-                _sessionManager = device.Activate<IAudioSessionManager2>();
-                _sessionManager.RegisterSessionNotification(this);
-                var enumerator = _sessionManager.GetSessionEnumerator();
-                int count = enumerator.GetCount();
-                for (int i = 0; i < count; i++)
+                Trace.WriteLine($"AudioDeviceSessionCollection RebuildSessionManager dev={_device.GetId()}");
+
+                try
                 {
-                    CreateAndAddSession(enumerator.GetSession(i));
+                    _sessionManager?.UnregisterSessionNotification(this);
+                }
+                catch (Exception ex)
+                {
+                    Trace.WriteLine($"UnregisterSessionNotification ignored: {ex.Message}");
+                }
+
+                _dispatcher.Invoke((Action)(() =>
+                {
+                    foreach (var leaf in _sessions.OfType<AudioDeviceSessionGroup>()
+                        .SelectMany(g => g.Sessions.OfType<AudioDeviceSessionGroup>())
+                        .SelectMany(sg => sg.Sessions)
+                        .ToArray())
+                    {
+                        leaf.PropertyChanged -= Session_PropertyChanged;
+                        if (leaf is AudioDeviceSession ads)
+                        {
+                            ads.SessionResetRequested -= OnSessionResetRequested;
+                        }
+                    }
+
+                    foreach (var session in _movedSessions.ToArray())
+                    {
+                        session.PropertyChanged -= MovedSession_PropertyChanged;
+                        if (session is AudioDeviceSession ads)
+                        {
+                            ads.SessionResetRequested -= OnSessionResetRequested;
+                        }
+                    }
+                    _movedSessions.Clear();
+
+                    while (_sessions.Count > 0)
+                    {
+                        _sessions.RemoveAt(_sessions.Count - 1);
+                    }
+                }));
+
+                if (_device.GetState() == DeviceState.ACTIVE)
+                {
+                    InitializeSessionManager();
                 }
             }
             catch (Exception ex)
             {
-                Trace.WriteLine($"AudioDeviceSessionCollection Create dev={device.GetId()} {ex}");
+                Trace.WriteLine($"AudioDeviceSessionCollection RebuildSessionManager error: {ex}");
+            }
+            finally
+            {
+                lock (_rebuildLock)
+                {
+                    _isRebuilding = false;
+                }
             }
         }
 
+        public void RefreshIfEmpty()
+        {
+            if (_sessions.Count == 0 && _device != null && _device.GetState() == DeviceState.ACTIVE)
+            {
+                ScheduleRebuild(50);
+            }
+        }
+
+        private void OnSessionResetRequested(AudioSessionDisconnectReason reason) => ScheduleRebuild();
+
         ~AudioDeviceSessionCollection()
         {
-            foreach (var session in _sessions)
+            foreach (var leaf in _sessions.OfType<AudioDeviceSessionGroup>()
+                .SelectMany(g => g.Sessions.OfType<AudioDeviceSessionGroup>())
+                .SelectMany(sg => sg.Sessions))
             {
-                session.PropertyChanged -= Session_PropertyChanged;
+                leaf.PropertyChanged -= Session_PropertyChanged;
+                if (leaf is AudioDeviceSession ads)
+                {
+                    ads.SessionResetRequested -= OnSessionResetRequested;
+                }
             }
 
             foreach (var session in _movedSessions)
             {
                 session.PropertyChanged -= MovedSession_PropertyChanged;
+                if (session is AudioDeviceSession ads)
+                {
+                    ads.SessionResetRequested -= OnSessionResetRequested;
+                }
             }
 
-            _sessionManager.UnregisterSessionNotification(this);
+            try
+            {
+                _sessionManager?.UnregisterSessionNotification(this);
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"AudioDeviceSessionCollection dtor Failed: {ex}");
+            }
         }
 
         private void CreateAndAddSession(IAudioSessionControl session)
@@ -66,6 +217,7 @@ namespace EarTrumpet.DataModel.WindowsAudio.Internal
                 }
 
                 var newSession = new AudioDeviceSession(parent, session, _dispatcher);
+                newSession.SessionResetRequested += OnSessionResetRequested;
                 _dispatcher.BeginInvoke((Action)(() =>
                 {
                     if (newSession.State == SessionState.Moved)
@@ -93,6 +245,14 @@ namespace EarTrumpet.DataModel.WindowsAudio.Internal
 
         private void AddSession(IAudioDeviceSession session)
         {
+            if (_sessions.OfType<AudioDeviceSessionGroup>()
+                .SelectMany(g => g.Sessions.OfType<AudioDeviceSessionGroup>())
+                .SelectMany(sg => sg.Sessions)
+                .Any(s => s.Id == session.Id))
+            {
+                return;
+            }
+
             Trace.WriteLine($"AudioDeviceSessionCollection AddSession {session.ExeName} {session.Id}");
 
             session.PropertyChanged += Session_PropertyChanged;

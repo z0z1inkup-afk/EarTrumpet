@@ -1,0 +1,222 @@
+<Window x:Class="EarTrumpet.UI.Views.DeviceSwitchOsdWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:Theme="clr-namespace:EarTrumpet.UI.Themes"
+        Width="324"
+        Height="68"
+        AllowsTransparency="True"
+        Background="Transparent"
+        PreviewMouseWheel="Window_PreviewMouseWheel"
+        ResizeMode="NoResize"
+        ShowActivated="False"
+        ShowInTaskbar="False"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        Topmost="True"
+        UseLayoutRounding="True"
+        WindowStyle="None"
+        Theme:Options.Scope="Flyout"
+        Theme:Options.Source="System">
+    <Window.Resources>
+        <!-- 左侧圆形静音图标按钮 -->
+        <Style x:Key="OsdIconButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="38" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Theme:Brush.Background" Value="Light=#14000000, Dark=#14FFFFFF, HighContrast=Window" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="19"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Theme:Brush.Background" Value="Light=#24000000, Dark=#26FFFFFF, HighContrast=Highlight" />
+                </Trigger>
+                <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Theme:Brush.Background" Value="Light=#36000000, Dark=#38FFFFFF, HighContrast=Highlight" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Win11 Fluent 风格细滑块 -->
+        <Style x:Key="OsdFluentSliderStyle" TargetType="Slider">
+            <Setter Property="Minimum" Value="0" />
+            <Setter Property="Maximum" Value="100" />
+            <Setter Property="IsMoveToPointEnabled" Value="True" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Background="Transparent" VerticalAlignment="Center">
+                            <!-- 轨道底槽 -->
+                            <Border Height="4"
+                                    VerticalAlignment="Center"
+                                    CornerRadius="2"
+                                    Theme:Brush.Background="FlyoutThemeTrackRightBackground" />
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.DecreaseLarge}" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="4"
+                                                        VerticalAlignment="Center"
+                                                        CornerRadius="2,0,0,2"
+                                                        Theme:Brush.Background="SystemAccent" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="{x:Static Slider.IncreaseLarge}" Focusable="False">
+                                        <RepeatButton.Template>
+                                            <ControlTemplate TargetType="RepeatButton">
+                                                <Border Height="16" Background="Transparent" />
+                                            </ControlTemplate>
+                                        </RepeatButton.Template>
+                                    </RepeatButton>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="16" Height="16" Cursor="Hand" Focusable="False">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Grid>
+                                                    <Ellipse Width="14"
+                                                             Height="14"
+                                                             Fill="#FFF5F5F5"
+                                                             Stroke="#28000000"
+                                                             StrokeThickness="1" />
+                                                    <Ellipse x:Name="InnerDot"
+                                                             Width="8"
+                                                             Height="8"
+                                                             Theme:Brush.Fill="SystemAccent" />
+                                                </Grid>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="InnerDot" Property="Width" Value="10" />
+                                                        <Setter TargetName="InnerDot" Property="Height" Value="10" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsDragging" Value="True">
+                                                        <Setter TargetName="InnerDot" Property="Width" Value="6" />
+                                                        <Setter TargetName="InnerDot" Property="Height" Value="6" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <!-- 背景交由 Win11 原生 DWM 圆角裁剪，不加内层圆角描边 -->
+    <Border x:Name="OsdCardBorder"
+            Padding="14,10,16,10"
+            MouseEnter="Window_MouseEnter"
+            MouseLeave="Window_MouseLeave"
+            Theme:Brush.Background="FlyoutBackground">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 左侧矢量设备图标按钮 -->
+            <Button Grid.Column="0"
+                    Margin="0,0,12,0"
+                    VerticalAlignment="Center"
+                    Command="{Binding ToggleMute}"
+                    Style="{StaticResource OsdIconButtonStyle}">
+                <Viewbox Width="18" Height="18">
+                    <Path Stretch="Uniform">
+                        <Path.Style>
+                            <Style TargetType="Path">
+                                <!-- 默认：扬声器 -->
+                                <Setter Property="Theme:Brush.Fill" Value="Text" />
+                                <Setter Property="Data" Value="M3,9V15H7L12,20V4L7,9H3M16.5,12C16.5,10.23 15.5,8.71 14,7.97V16.02C15.5,15.29 16.5,13.77 16.5,12M14,3.23V5.29C16.89,6.15 19,8.83 19,12C19,15.17 16.89,17.85 14,18.71V20.77C18.01,19.86 21,16.28 21,12C21,7.72 18.01,4.14 14,3.23Z" />
+                                <Style.Triggers>
+                                    <!-- 耳机 -->
+                                    <DataTrigger Binding="{Binding IconType}" Value="Headphone">
+                                        <Setter Property="Data" Value="M12,1C7,1 3,5 3,10V17A3,3 0 0,0 6,20H9V12H5V10A7,7 0 0,1 12,3A7,7 0 0,1 19,10V12H15V20H18A3,3 0 0,0 21,17V10C21,5 17,1 12,1Z" />
+                                    </DataTrigger>
+                                    <!-- 静音 -->
+                                    <DataTrigger Binding="{Binding IconType}" Value="SpeakerMuted">
+                                        <Setter Property="Theme:Brush.Fill" Value="#FFFF6B6B" />
+                                        <Setter Property="Data" Value="M16.5,12C16.5,10.23 15.5,8.71 14,7.97V10.18L16.45,12.63C16.48,12.43 16.5,12.22 16.5,12M19,12C19,12.94 18.8,13.82 18.46,14.64L19.97,16.15C20.63,14.91 21,13.5 21,12C21,7.72 18,4.14 14,3.23V5.29C16.89,6.15 19,8.83 19,12M4.27,3L3,4.27L7.73,9H3V15H7L12,20V13.27L16.25,17.53C15.58,18.04 14.83,18.46 14,18.7V20.77C15.38,20.45 16.63,19.82 17.68,18.96L19.73,21L21,19.73L12,10.73L4.27,3M12,4L9.91,6.09L12,8.18V4Z" />
+                                    </DataTrigger>
+                                    <!-- 麦克风 -->
+                                    <DataTrigger Binding="{Binding IconType}" Value="Mic">
+                                        <Setter Property="Data" Value="M12,2A3,3 0 0,1 15,5V11A3,3 0 0,1 12,14A3,3 0 0,1 9,11V5A3,3 0 0,1 12,2M19,11C19,14.53 16.39,17.44 13,17.93V21H11V17.93C7.61,17.44 5,14.53 5,11H7A5,5 0 0,0 12,16A5,5 0 0,0 17,11H19Z" />
+                                    </DataTrigger>
+                                    <!-- 麦克风静音 -->
+                                    <DataTrigger Binding="{Binding IconType}" Value="MicMuted">
+                                        <Setter Property="Theme:Brush.Fill" Value="#FFFF6B6B" />
+                                        <Setter Property="Data" Value="M19,11C19,12.19 18.66,13.3 18.1,14.28L16.87,13.05C17.14,12.43 17.3,11.74 17.3,11H19M15,11.16L9,5.18V5A3,3 0 0,1 12,2A3,3 0 0,1 15,5V11.16M4.27,3L21,19.73L19.73,21L15.54,16.81C14.77,17.27 13.91,17.58 13,17.72V21H11V17.72C7.72,17.23 5,14.41 5,11H6.7C6.7,14 9.24,16.1 12,16.1C12.81,16.1 13.6,15.91 14.31,15.58L12.65,13.92L12,14A3,3 0 0,1 9,11V10.28L3,4.27L4.27,3Z" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Path.Style>
+                    </Path>
+                </Viewbox>
+            </Button>
+
+            <!-- 右侧设备名 + 滑块 + 音量数字 -->
+            <Grid Grid.Column="1" VerticalAlignment="Center">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0"
+                           Margin="0,0,0,4"
+                           FontFamily="Segoe UI Variable Text, Microsoft YaHei UI, Segoe UI"
+                           FontSize="12.5"
+                           FontWeight="Normal"
+                           Opacity="0.95"
+                           Text="{Binding DisplayName}"
+                           TextTrimming="CharacterEllipsis"
+                           Theme:Brush.Foreground="Text" />
+
+                <Grid Grid.Row="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="34" />
+                    </Grid.ColumnDefinitions>
+
+                    <Slider Grid.Column="0"
+                            VerticalAlignment="Center"
+                            PreviewMouseDown="Slider_PreviewMouseDown"
+                            PreviewMouseUp="Slider_PreviewMouseUp"
+                            Style="{StaticResource OsdFluentSliderStyle}"
+                            Value="{Binding Volume, Mode=TwoWay}" />
+
+                    <TextBlock Grid.Column="1"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center"
+                               FontFamily="Segoe UI Variable Text, Segoe UI"
+                               FontSize="12.5"
+                               FontWeight="Normal"
+                               Opacity="0.9"
+                               Text="{Binding Volume}"
+                               Theme:Brush.Foreground="Text" />
+                </Grid>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

@@ -1,3 +1,45 @@
+> **声明 / Attribution**  
+> 本项目是基于官方开源项目 **[File-New-Project/EarTrumpet](https://github.com/File-New-Project/EarTrumpet)** 的个人深度定制版本（Fork）。  
+> 本仓库完整遵循并保留原项目的 **[LICENSE](./LICENSE)**（包含顶部的 Excluded Entities 条款与 MIT License 声明），原始代码版权与功劳归原作者 David Golden、Rafael Rivera、Dave Amenta 及全体贡献者所有。
+
+---
+
+## 本 Fork 新增功能与定制修改说明
+
+相较于上游 `File-New-Project/EarTrumpet`，本版本新增并优化了以下功能：
+
+1. **修复 Dolby Access 调节音效后应用音量条全部消失**
+   - 监听音频会话 `FormatChanged`、`ServerShutdown`、`DeviceRemoval`、`ExclusiveModeOverride` 断开事件，采用 450ms 防抖重建 `IAudioSessionManager2` 并在打开弹窗时对空会话设备执行兜底刷新，解决切换空间音效或 EQ 后应用列表永久空白的问题。
+2. **自定义快捷键切换默认输出/输入设备 + Fluent 圆角 OSD 悬浮框**
+   - 支持在设置中分别自定义「切换默认输出设备」与「切换默认输入设备」快捷键，切换时同步更新多媒体（`eMultimedia`）与通信（`eCommunications`）角色；
+   - 切换时弹出不抢占前景焦点的可交互悬浮音量框（OSD），采用矢量 SVG 设备图标（自动识别耳机 / 扬声器 / 麦克风 / 静音）与 Fluent 细滑块，支持鼠标悬停拖动调音、滚轮调节与点击静音；
+   - 支持 6 个屏幕锚点位置、主屏 / 鼠标所在屏多屏 DPI 定位及设置页实时预览，兼容 Windows 11 原生圆角亚克力与 Windows 10 平滑抗锯齿圆角阴影。
+3. **软件音量条自由拖拽排序 + 折叠隐藏区**
+   - 支持拖动应用图标或空白区自由调整音量条排列顺序并持久化保存，不影响正常拖动音量滑块；
+   - 在应用右键弹出工具栏中新增“隐藏此应用 / 取消隐藏此应用”按钮，已隐藏的应用收纳到底部可折叠的 `已隐藏的应用 (N)` 区域，主弹窗高度自动联动适配。
+4. **主弹窗上方 SMTC 媒体播放控制卡片（支持自主开关）**
+   - 接入 Windows `GlobalSystemMediaTransportControlsSessionManager`（SMTC），播放音视频时在主弹窗上方浮现独立伴生卡片（显示封面、标题、歌手、上一首 / 播放暂停 / 下一首），拦截 `WM_MOUSEACTIVATE` 确保点击切歌不关闭主弹窗，点击外部同步自动隐藏；
+   - 可在 **设置 → 社区设置** 中勾选或取消「在音量弹窗上方显示多媒体播放控制卡片」。
+5. **设置体验与中文化优化**
+   - 打开设置窗口跳过仅含单个入口的主页，直接进入「通用 → 快捷键」二级页（保留左上角「主页」入口）；
+   - 补全设置页缺失的简体中文翻译（“社区设置”、“使用对数音量刻度”）及 Debug 模式托盘调试菜单汉化。
+6. **绿色独立版开机自启**
+   - 新增基于当前用户注册表 `HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run` 的免管理员权限开机自启开关（**设置 → 社区设置 → 开机时自动启动 EarTrumpet**）。
+
+### 本地编译要求
+- Visual Studio 2022（或 Build Tools），需包含 **.NET Framework 4.6.2 Targeting Pack** 与 **Windows 10/11 SDK (`>= 10.0.17763.0`)**。
+- 使用 MSBuild 编译 `x86` 目标平台：
+  ```powershell
+  msbuild EarTrumpet.vs15.sln /t:Restore /p:RestorePackagesConfig=true /p:Configuration=Release /p:Platform=x86
+  msbuild EarTrumpet\EarTrumpet.csproj /p:Configuration=Release /p:Platform=x86
+  ```
+
+---
+
+以下为原项目 README 内容：
+
+---
+
 # EarTrumpet
 
 [![GitHub issues](https://img.shields.io/github/issues/File-New-Project/EarTrumpet?style=flat-square)](https://github.com/File-New-Project/EarTrumpet/issues) [![GitHub forks](https://img.shields.io/github/forks/File-New-Project/EarTrumpet?style=flat-square)](https://github.com/File-New-Project/EarTrumpet/network) [![GitHub stars](https://img.shields.io/github/stars/File-New-Project/EarTrumpet?style=flat-square)](https://github.com/File-New-Project/EarTrumpet/stargazers) [![Nuget package](https://img.shields.io/chocolatey/v/eartrumpet?style=flat-square)](https://chocolatey.org/packages/eartrumpet)

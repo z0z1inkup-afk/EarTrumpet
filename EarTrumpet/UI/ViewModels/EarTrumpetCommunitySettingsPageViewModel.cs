@@ -1,4 +1,6 @@
-﻿namespace EarTrumpet.UI.ViewModels
+﻿using EarTrumpet.Interop.Helpers;
+
+namespace EarTrumpet.UI.ViewModels
 {
     public class EarTrumpetCommunitySettingsPageViewModel : SettingsPageViewModel
     {
@@ -7,6 +9,22 @@
         {
             get => _settings.UseLogarithmicVolume;
             set => _settings.UseLogarithmicVolume = value;
+        }
+
+        public bool ShowMediaFlyout
+        {
+            get => _settings.ShowMediaFlyout;
+            set => _settings.ShowMediaFlyout = value;
+        }
+
+        public bool RunAtStartup
+        {
+            get => StartupHelper.IsRunAtStartupEnabled();
+            set
+            {
+                StartupHelper.SetRunAtStartup(value);
+                RaisePropertyChanged(nameof(RunAtStartup));
+            }
         }
         
         public EarTrumpetCommunitySettingsPageViewModel(AppSettings settings) : base(null)

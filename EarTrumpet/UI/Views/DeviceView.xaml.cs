@@ -1,9 +1,13 @@
-﻿using EarTrumpet.UI.Helpers;
+﻿using EarTrumpet.Extensions;
+using EarTrumpet.UI.Helpers;
 using EarTrumpet.UI.ViewModels;
+using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Media;
 
 namespace EarTrumpet.UI.Views
 {
@@ -22,6 +26,9 @@ namespace EarTrumpet.UI.Views
         public bool IsAppListVisible { get { return (bool)GetValue(IsAppListVisibleProperty); } set { SetValue(IsAppListVisibleProperty, value); } }
         public static readonly DependencyProperty IsAppListVisibleProperty =
             DependencyProperty.Register("IsAppListVisible", typeof(bool), typeof(DeviceView), new PropertyMetadata(true));
+
+        private Point _dragStartPoint;
+        private IAppItemViewModel _draggedApp;
 
         public DeviceView()
         {
@@ -101,6 +108,67 @@ namespace EarTrumpet.UI.Views
             if (viewModel != null)
             {
                 viewModel.OpenPopup(Device, DeviceListItem);
+            }
+        }
+
+        private static bool IsSliderControl(DependencyObject source)
+        {
+            while (source != null)
+            {
+                if (source is Thumb || source is Slider)
+                {
+                    return true;
+                }
+                source = VisualTreeHelper.GetParent(source);
+            }
+            return false;
+        }
+
+        private void AppList_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (IsSliderControl(e.OriginalSource as DependencyObject))
+            {
+                _draggedApp = null;
+                return;
+            }
+
+            _dragStartPoint = e.GetPosition(AppList);
+            var itemContainer = (e.OriginalSource as DependencyObject)?.FindVisualParent<System.Windows.Controls.ListViewItem>();
+            _draggedApp = itemContainer?.DataContext as IAppItemViewModel;
+        }
+
+        private void AppList_PreviewMouseMove(object sender, MouseEventArgs e)
+        {
+            if (e.LeftButton != MouseButtonState.Pressed || _draggedApp == null) return;
+
+            var pos = e.GetPosition(AppList);
+            if (Math.Abs(pos.X - _dragStartPoint.X) > SystemParameters.MinimumHorizontalDragDistance ||
+                Math.Abs(pos.Y - _dragStartPoint.Y) > SystemParameters.MinimumVerticalDragDistance)
+            {
+                var dragged = _draggedApp;
+                _draggedApp = null;
+                Mouse.Capture(null);
+                DragDrop.DoDragDrop(AppList, new DataObject(typeof(IAppItemViewModel), dragged), DragDropEffects.Move);
+            }
+        }
+
+        private void AppList_DragOver(object sender, DragEventArgs e)
+        {
+            e.Effects = e.Data.GetDataPresent(typeof(IAppItemViewModel))
+                ? DragDropEffects.Move
+                : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private void AppList_Drop(object sender, DragEventArgs e)
+        {
+            var source = e.Data.GetData(typeof(IAppItemViewModel)) as IAppItemViewModel;
+            var targetContainer = (e.OriginalSource as DependencyObject)?.FindVisualParent<System.Windows.Controls.ListViewItem>();
+            var target = targetContainer?.DataContext as IAppItemViewModel;
+
+            if (source != null && target != null && Device != null)
+            {
+                Device.ReorderVisibleApp(source, target);
             }
         }
     }

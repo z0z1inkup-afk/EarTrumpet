@@ -11,11 +11,42 @@ namespace EarTrumpet.UI.Views
     public partial class FlyoutWindow
     {
         private readonly IFlyoutViewModel _viewModel;
+        private readonly MediaFlyoutWindow _mediaFlyoutWindow;
 
-        public FlyoutWindow(IFlyoutViewModel viewModel)
+        public FlyoutWindow(IFlyoutViewModel viewModel, MediaFlyoutWindow mediaFlyoutWindow = null)
         {
             _viewModel = viewModel;
+            _mediaFlyoutWindow = mediaFlyoutWindow;
             DataContext = _viewModel;
+
+            InitializeComponent();
+
+            if (_mediaFlyoutWindow?.ViewModel != null)
+            {
+                _mediaFlyoutWindow.ViewModel.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName == nameof(MediaFlyoutViewModel.HasSession) &&
+                        (_viewModel.State == FlyoutViewState.Open || _viewModel.State == FlyoutViewState.Opening))
+                    {
+                        PositionWindowRelativeToTaskbar(WindowsTaskbar.Current);
+                    }
+                };
+            }
+
+            if (App.Settings != null)
+            {
+                App.Settings.ShowMediaFlyoutChanged += enabled =>
+                {
+                    if (!enabled)
+                    {
+                        _mediaFlyoutWindow?.SyncWithFlyout(0, 0, 0, isFlyoutOpen: false);
+                    }
+                    if (_viewModel.State == FlyoutViewState.Open || _viewModel.State == FlyoutViewState.Opening)
+                    {
+                        PositionWindowRelativeToTaskbar(WindowsTaskbar.Current);
+                    }
+                };
+            }
 
             InitializeComponent();
 
@@ -44,6 +75,14 @@ namespace EarTrumpet.UI.Views
             switch (_viewModel.State)
             {
                 case FlyoutViewState.Opening:
+                    if (Application.Current is App app && app.CollectionViewModel?.AllDevices != null)
+                    {
+                        foreach (var dev in app.CollectionViewModel.AllDevices)
+                        {
+                            dev.RefreshSessionsIfEmpty();
+                        }
+                    }
+
                     var taskbar = WindowsTaskbar.Current;
 
                     Show();
@@ -59,11 +98,14 @@ namespace EarTrumpet.UI.Views
                         WindowAnimationLibrary.BeginFlyoutEntranceAnimation(this, taskbar, () =>
                         {
                             _viewModel.ChangeState(FlyoutViewState.Open);
+                            User32.SetForegroundWindow(this.GetHandle());
+                            this.Activate();
                         });
                     });
                     break;
 
                 case FlyoutViewState.Closing_Stage1:
+                    _mediaFlyoutWindow?.SyncWithFlyout(0, 0, 0, isFlyoutOpen: false);
                     DevicesList.FindVisualChild<DeviceView>()?.FocusAndRemoveFocusVisual();
                 
                     if (_viewModel.IsExpandingOrCollapsing)
@@ -173,6 +215,10 @@ namespace EarTrumpet.UI.Views
             }
 
             var workingAreaHeight = Math.Abs(adjustedWorkingAreaTop - adjustedWorkingAreaBottom) - (yOffset * 2);
+            if (_mediaFlyoutWindow?.ShouldShow == true)
+            {
+                workingAreaHeight -= (_mediaFlyoutWindow.Height + 8) * this.DpiY();
+            }
             if (flyoutHeight > workingAreaHeight)
             {
                 flyoutHeight = workingAreaHeight;
@@ -201,6 +247,7 @@ namespace EarTrumpet.UI.Views
             }
             this.SetWindowPos(top, left, flyoutHeight, flyoutWidth);
             _viewModel.UpdateWindowPos(top, left, flyoutHeight, flyoutWidth);
+            _mediaFlyoutWindow?.SyncWithFlyout(top, left, flyoutWidth, isFlyoutOpen: true, workingAreaTop: adjustedWorkingAreaTop + yOffset);
         }
 
         private void EnableAcrylicIfApplicable(WindowsTaskbar.State taskbar)

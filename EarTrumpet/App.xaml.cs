@@ -1,3 +1,5 @@
+using EarTrumpet.DataModel.Audio;
+using EarTrumpet.DataModel.Media;
 using EarTrumpet.DataModel.WindowsAudio;
 using EarTrumpet.Diagnosis;
 using EarTrumpet.Extensibility;
@@ -39,6 +41,11 @@ namespace EarTrumpet
         private WindowHolder _mixerWindow;
         private WindowHolder _settingsWindow;
         private ErrorReporter _errorReporter;
+        private IAudioDeviceManager _playbackDeviceManager;
+        private IAudioDeviceManager _recordingDeviceManager;
+        private DeviceSwitchOsdWindow _deviceSwitchOsd;
+        private SmtcMediaService _smtcMediaService;
+        private MediaFlyoutWindow _mediaFlyoutWindow;
 
         public static AppSettings Settings { get; private set; }
 
@@ -80,6 +87,7 @@ namespace EarTrumpet
             ((UI.Themes.Manager)Resources["ThemeManager"]).Load();
 
             var deviceManager = WindowsAudioFactory.Create(AudioDeviceKind.Playback);
+            _playbackDeviceManager = deviceManager;
             deviceManager.Loaded += (_, __) => CompleteStartup();
             CollectionViewModel = new DeviceCollectionViewModel(deviceManager, Settings);
 
@@ -87,11 +95,35 @@ namespace EarTrumpet
             Exit += (_, __) => _trayIcon.IsVisible = false;
             CollectionViewModel.TrayPropertyChanged += () => _trayIcon.SetTooltip(CollectionViewModel.GetTrayToolTip());
 
-            _flyoutViewModel = new FlyoutViewModel(CollectionViewModel, () => _trayIcon.SetFocus(), Settings);
-            FlyoutWindow = new FlyoutWindow(_flyoutViewModel);
+            _smtcMediaService = new SmtcMediaService();
+            var mediaViewModel = new MediaFlyoutViewModel(_smtcMediaService);
+            _mediaFlyoutWindow = new MediaFlyoutWindow(mediaViewModel);
+
+            _flyoutViewModel = new FlyoutViewModel(
+                CollectionViewModel,
+                () => _trayIcon.SetFocus(),
+                Settings,
+                () =>
+                {
+                    if (_mediaFlyoutWindow != null && User32.GetForegroundWindow() == _mediaFlyoutWindow.GetHandle())
+                    {
+                        Dispatcher.BeginInvoke((Action)(() =>
+                        {
+                            if (FlyoutWindow != null && _flyoutViewModel.State == FlyoutViewState.Open)
+                            {
+                                User32.SetForegroundWindow(FlyoutWindow.GetHandle());
+                                FlyoutWindow.Activate();
+                            }
+                        }));
+                        return true;
+                    }
+                    return false;
+                });
+            FlyoutWindow = new FlyoutWindow(_flyoutViewModel, _mediaFlyoutWindow);
             // Initialize the FlyoutWindow last because its Show/Hide cycle will pump messages, causing UI frames
             // to be executed, breaking the assumption that startup is complete.
             FlyoutWindow.Initialize();
+            _mediaFlyoutWindow.Initialize();
         }
 
         private void CompleteStartup()
@@ -103,12 +135,25 @@ namespace EarTrumpet
 #endif
             _mixerWindow = new WindowHolder(CreateMixerExperience);
             _settingsWindow = new WindowHolder(CreateSettingsExperience);
+            _recordingDeviceManager = WindowsAudioFactory.Create(AudioDeviceKind.Recording);
+            _deviceSwitchOsd = new DeviceSwitchOsdWindow(Settings);
+            _deviceSwitchOsd.Initialize();
+            _ = _smtcMediaService.InitializeAsync();
+            Settings.ShowMediaFlyoutChanged += enabled =>
+            {
+                if (enabled)
+                {
+                    _ = _smtcMediaService?.RefreshMediaInfoAsync();
+                }
+            };
 
             Settings.FlyoutHotkeyTyped += () => _flyoutViewModel.OpenFlyout(InputType.Keyboard);
             Settings.MixerHotkeyTyped += () => _mixerWindow.OpenOrClose();
             Settings.SettingsHotkeyTyped += () => _settingsWindow.OpenOrBringToFront();
             Settings.AbsoluteVolumeUpHotkeyTyped += AbsoluteVolumeIncrement;
             Settings.AbsoluteVolumeDownHotkeyTyped += AbsoluteVolumeDecrement;
+            Settings.SwitchPlaybackDeviceHotkeyTyped += () => CycleDefaultDevice(_playbackDeviceManager, isRecording: false);
+            Settings.SwitchRecordingDeviceHotkeyTyped += () => CycleDefaultDevice(_recordingDeviceManager, isRecording: true);
             Settings.RegisterHotkeys();
 
             _trayIcon.PrimaryInvoke += (_, type) => _flyoutViewModel.OpenFlyout(type);
@@ -244,7 +289,7 @@ namespace EarTrumpet
                 null,
                 new SettingsPageViewModel[]
                     {
-                        new EarTrumpetShortcutsPageViewModel(Settings),
+                        new EarTrumpetShortcutsPageViewModel(Settings, () => _deviceSwitchOsd?.ShowForDevice(_playbackDeviceManager?.Default, false)),
                         new EarTrumpetMouseSettingsPageViewModel(Settings),
                         new EarTrumpetCommunitySettingsPageViewModel(Settings),
                         new EarTrumpetLegacySettingsPageViewModel(Settings),
@@ -260,6 +305,12 @@ namespace EarTrumpet
             }
 
             var viewModel = new SettingsViewModel(EarTrumpet.Properties.Resources.SettingsWindowText, allCategories);
+
+            // 跳过仅含单个入口的主页，直接进入“通用 -> 快捷键”页面且不写入返回历史
+            viewModel.Backstack.IsDisablingUpdates = true;
+            viewModel.Selected = defaultCategory;
+            viewModel.Backstack.IsDisablingUpdates = false;
+
             return new SettingsWindow { DataContext = viewModel };
         }
 
@@ -302,6 +353,28 @@ namespace EarTrumpet
                     device.IsAbsMuted = true;
                 }
             }
+        }
+
+        private void CycleDefaultDevice(IAudioDeviceManager manager, bool isRecording)
+        {
+            if (manager == null || manager.Devices.Count == 0) return;
+
+            var excluded = Settings.ExcludedSwitchDeviceIds;
+            var candidates = manager.Devices
+                .Where(d => !excluded.Contains(d.Id))
+                .ToList();
+
+            if (candidates.Count == 0)
+            {
+                candidates = manager.Devices.ToList();
+            }
+
+            int currentIndex = candidates.FindIndex(d => d.Id == manager.Default?.Id);
+            int nextIndex = (currentIndex + 1) % candidates.Count;
+            var nextDevice = candidates[nextIndex];
+
+            manager.Default = nextDevice;
+            _deviceSwitchOsd?.ShowForDevice(nextDevice, isRecording);
         }
     }
 }

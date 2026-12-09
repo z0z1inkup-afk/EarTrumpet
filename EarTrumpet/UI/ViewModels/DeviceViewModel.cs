@@ -1,11 +1,13 @@
 ﻿using EarTrumpet.DataModel.Audio;
 using EarTrumpet.DataModel.WindowsAudio;
 using EarTrumpet.Extensions;
+using EarTrumpet.UI.Helpers;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
+using System.Windows.Input;
 
 namespace EarTrumpet.UI.ViewModels
 {
@@ -38,6 +40,26 @@ namespace EarTrumpet.UI.ViewModels
         public string EnumeratorName => ((IAudioDeviceWindowsAudio)_device).EnumeratorName;
         public string InterfaceName => ((IAudioDeviceWindowsAudio)_device).InterfaceName;
         public ObservableCollection<IAppItemViewModel> Apps { get; }
+        public ObservableCollection<IAppItemViewModel> VisibleApps { get; } = new ObservableCollection<IAppItemViewModel>();
+        public ObservableCollection<IAppItemViewModel> HiddenApps { get; } = new ObservableCollection<IAppItemViewModel>();
+
+        private bool _isHiddenExpanded;
+        public bool IsHiddenExpanded
+        {
+            get => _isHiddenExpanded;
+            set
+            {
+                if (_isHiddenExpanded != value)
+                {
+                    _isHiddenExpanded = value;
+                    RaisePropertyChanged(nameof(IsHiddenExpanded));
+                }
+            }
+        }
+
+        public bool HasHiddenApps => HiddenApps.Count > 0;
+        public int HiddenAppsCount => HiddenApps.Count;
+        public ICommand ToggleHiddenAppsCommand { get; }
 
         public bool IsDisplayNameVisible
         {
@@ -70,6 +92,7 @@ namespace EarTrumpet.UI.ViewModels
         protected readonly WeakReference<DeviceCollectionViewModel> _parent;
         private bool _isDisplayNameVisible;
         private DeviceIconKind _iconKind;
+        private bool _isUpdatingPreferences;
 
         public DeviceViewModel(DeviceCollectionViewModel parent, IAudioDeviceManager deviceManager, IAudioDevice device) : base(device)
         {
@@ -78,12 +101,26 @@ namespace EarTrumpet.UI.ViewModels
             _parent = new WeakReference<DeviceCollectionViewModel>(parent);
             Apps = new ObservableCollection<IAppItemViewModel>();
 
+            ToggleHiddenAppsCommand = new RelayCommand(() => IsHiddenExpanded = !IsHiddenExpanded);
+            HiddenApps.CollectionChanged += (_, __) =>
+            {
+                RaisePropertyChanged(nameof(HasHiddenApps));
+                RaisePropertyChanged(nameof(HiddenAppsCount));
+            };
+
+            if (App.Settings != null)
+            {
+                App.Settings.AppDisplayPreferencesChanged += OnAppDisplayPreferencesChanged;
+            }
+
             _device.PropertyChanged += OnPropertyChanged;
             _device.Groups.CollectionChanged += OnCollectionChanged;
 
             foreach (var session in _device.Groups)
             {
-                Apps.AddSorted(new AppItemViewModel(this, session), AppItemViewModel.CompareByExeName);
+                var vm = new AppItemViewModel(this, session);
+                Apps.AddSorted(vm, AppItemViewModel.CompareByExeName);
+                InsertIntoVisibleOrHidden(vm);
             }
 
             UpdateMasterVolumeIcon();
@@ -91,6 +128,10 @@ namespace EarTrumpet.UI.ViewModels
 
         ~DeviceViewModel()
         {
+            if (App.Settings != null)
+            {
+                App.Settings.AppDisplayPreferencesChanged -= OnAppDisplayPreferencesChanged;
+            }
             _device.PropertyChanged -= OnPropertyChanged;
             _device.Groups.CollectionChanged -= OnCollectionChanged;
         }
@@ -175,6 +216,7 @@ namespace EarTrumpet.UI.ViewModels
                     if (existing != null)
                     {
                         Apps.Remove(existing);
+                        RemoveFromVisibleAndHidden(existing);
                     }
                     break;
 
@@ -195,11 +237,13 @@ namespace EarTrumpet.UI.ViewModels
                     newSession.Volume = app.Volume;
                     newSession.IsMuted = app.IsMuted;
                     Apps.Remove(app);
+                    RemoveFromVisibleAndHidden(app);
                     break;
                 }
             }
 
             Apps.AddSorted(newSession, AppItemViewModel.CompareByExeName);
+            InsertIntoVisibleOrHidden(newSession);
         }
 
         public void AppMovingToThisDevice(TemporaryAppItemViewModel app)
@@ -224,6 +268,7 @@ namespace EarTrumpet.UI.ViewModels
             if (!hasExistingAppGroup)
             {
                 Apps.AddSorted(app, AppItemViewModel.CompareByExeName);
+                InsertIntoVisibleOrHidden(app);
             }
         }
 
@@ -234,6 +279,7 @@ namespace EarTrumpet.UI.ViewModels
             {
                 app.Expired -= OnAppExpired;
                 Apps.Remove(app);
+                RemoveFromVisibleAndHidden(app);
             }
         }
 
@@ -242,10 +288,139 @@ namespace EarTrumpet.UI.ViewModels
             if (app is TemporaryAppItemViewModel)
             {
                 Apps.Remove(app);
+                RemoveFromVisibleAndHidden(app);
+            }
+        }
+
+        private static string GetAppKey(IAppItemViewModel app)
+        {
+            return !string.IsNullOrEmpty(app.AppId) ? app.AppId : app.ExeName;
+        }
+
+        private int CompareAppsByCustomOrder(IAppItemViewModel a, IAppItemViewModel b)
+        {
+            var order = App.Settings?.AppOrderList;
+            if (order != null && order.Count > 0)
+            {
+                int idxA = order.IndexOf(GetAppKey(a));
+                int idxB = order.IndexOf(GetAppKey(b));
+                if (idxA >= 0 && idxB >= 0) return idxA.CompareTo(idxB);
+                if (idxA >= 0) return -1;
+                if (idxB >= 0) return 1;
+            }
+            return AppItemViewModel.CompareByExeName.Compare(a, b);
+        }
+
+        private void InsertIntoVisibleOrHidden(IAppItemViewModel item)
+        {
+            var key = GetAppKey(item);
+            bool isHidden = App.Settings?.HiddenAppIds?.Contains(key) == true;
+            var target = isHidden ? HiddenApps : VisibleApps;
+            if (!target.Contains(item))
+            {
+                InsertSorted(target, item);
+            }
+        }
+
+        private void InsertSorted(ObservableCollection<IAppItemViewModel> list, IAppItemViewModel item)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (CompareAppsByCustomOrder(item, list[i]) < 0)
+                {
+                    list.Insert(i, item);
+                    return;
+                }
+            }
+            list.Add(item);
+        }
+
+        private void RemoveFromVisibleAndHidden(IAppItemViewModel item)
+        {
+            VisibleApps.Remove(item);
+            HiddenApps.Remove(item);
+        }
+
+        public void ReorderVisibleApp(IAppItemViewModel source, IAppItemViewModel target)
+        {
+            if (source == null || target == null || ReferenceEquals(source, target)) return;
+
+            int oldIndex = VisibleApps.IndexOf(source);
+            int newIndex = VisibleApps.IndexOf(target);
+            if (oldIndex < 0 || newIndex < 0) return;
+
+            VisibleApps.Move(oldIndex, newIndex);
+
+            if (App.Settings != null)
+            {
+                _isUpdatingPreferences = true;
+                try
+                {
+                    var order = new List<string>(App.Settings.AppOrderList);
+                    var visibleKeys = VisibleApps.Select(GetAppKey).ToList();
+                    order.RemoveAll(k => visibleKeys.Contains(k));
+                    order.InsertRange(0, visibleKeys);
+                    App.Settings.AppOrderList = order;
+                }
+                finally
+                {
+                    _isUpdatingPreferences = false;
+                }
+            }
+        }
+
+        public bool IsAppHidden(IAppItemViewModel app)
+        {
+            if (app == null || App.Settings?.HiddenAppIds == null) return false;
+            return App.Settings.HiddenAppIds.Contains(GetAppKey(app));
+        }
+
+        public void SetAppHidden(IAppItemViewModel app, bool hide)
+        {
+            if (app == null) return;
+
+            var key = GetAppKey(app);
+            if (App.Settings != null)
+            {
+                _isUpdatingPreferences = true;
+                try
+                {
+                    var hidden = new List<string>(App.Settings.HiddenAppIds);
+                    if (hide)
+                    {
+                        if (!hidden.Contains(key)) hidden.Add(key);
+                        VisibleApps.Remove(app);
+                        if (!HiddenApps.Contains(app)) InsertSorted(HiddenApps, app);
+                    }
+                    else
+                    {
+                        hidden.Remove(key);
+                        HiddenApps.Remove(app);
+                        if (!VisibleApps.Contains(app)) InsertSorted(VisibleApps, app);
+                    }
+                    App.Settings.HiddenAppIds = hidden;
+                }
+                finally
+                {
+                    _isUpdatingPreferences = false;
+                }
+            }
+        }
+
+        private void OnAppDisplayPreferencesChanged()
+        {
+            if (_isUpdatingPreferences) return;
+
+            VisibleApps.Clear();
+            HiddenApps.Clear();
+            foreach (var app in Apps)
+            {
+                InsertIntoVisibleOrHidden(app);
             }
         }
 
         public void MakeDefaultDevice() => _deviceManager.Default = _device;
+        public void RefreshSessionsIfEmpty() => (_device as IAudioDeviceWindowsAudio)?.RefreshSessionsIfEmpty();
         public void IncrementVolume(int delta) => Volume += delta;
         public override string ToString() => AccessibleName;
     }

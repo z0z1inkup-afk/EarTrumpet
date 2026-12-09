@@ -63,6 +63,22 @@ namespace EarTrumpet.UI.ViewModels
                 });
             }
 
+            if (app.Parent is DeviceViewModel deviceVm)
+            {
+                bool isHidden = deviceVm.IsAppHidden(app);
+                Toolbar.Insert(0, new ToolbarItemViewModel
+                {
+                    GlyphFontSize = 16,
+                    DisplayName = isHidden ? "取消隐藏此应用" : "隐藏此应用",
+                    Glyph = isHidden ? "\uE890" : "\uED1A",
+                    Command = new RelayCommand(() =>
+                    {
+                        deviceVm.SetAppHidden(app, !isHidden);
+                        RequestClose?.Invoke();
+                    })
+                });
+            }
+
             var contentItems = AddonManager.Host.AppContentItems;
             if (contentItems != null)
             {

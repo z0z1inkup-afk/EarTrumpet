@@ -1,6 +1,8 @@
 ﻿using EarTrumpet.DataModel.Storage;
 using EarTrumpet.Interop.Helpers;
+using EarTrumpet.UI.Helpers;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using static EarTrumpet.Interop.User32;
@@ -15,6 +17,10 @@ namespace EarTrumpet
         public event Action SettingsHotkeyTyped;
         public event Action AbsoluteVolumeUpHotkeyTyped;
         public event Action AbsoluteVolumeDownHotkeyTyped;
+        public event Action SwitchPlaybackDeviceHotkeyTyped;
+        public event Action SwitchRecordingDeviceHotkeyTyped;
+        public event Action AppDisplayPreferencesChanged;
+        public event Action<bool> ShowMediaFlyoutChanged;
 
         private ISettingsBag _settings = StorageFactory.GetSettings();
 
@@ -25,6 +31,8 @@ namespace EarTrumpet
             HotkeyManager.Current.Register(SettingsHotkey);
             HotkeyManager.Current.Register(AbsoluteVolumeUpHotkey);
             HotkeyManager.Current.Register(AbsoluteVolumeDownHotkey);
+            HotkeyManager.Current.Register(SwitchPlaybackDeviceHotkey);
+            HotkeyManager.Current.Register(SwitchRecordingDeviceHotkey);
 
             HotkeyManager.Current.KeyPressed += (hotkey) =>
             {
@@ -52,6 +60,16 @@ namespace EarTrumpet
                 {
                     Trace.WriteLine("AppSettings AbsoluteVolumeDownHotkeyTyped");
                     AbsoluteVolumeDownHotkeyTyped?.Invoke();
+                }
+                else if (hotkey.Equals(SwitchPlaybackDeviceHotkey))
+                {
+                    Trace.WriteLine("AppSettings SwitchPlaybackDeviceHotkeyTyped");
+                    SwitchPlaybackDeviceHotkeyTyped?.Invoke();
+                }
+                else if (hotkey.Equals(SwitchRecordingDeviceHotkey))
+                {
+                    Trace.WriteLine("AppSettings SwitchRecordingDeviceHotkeyTyped");
+                    SwitchRecordingDeviceHotkeyTyped?.Invoke();
                 }
             };
         }
@@ -108,6 +126,82 @@ namespace EarTrumpet
                 HotkeyManager.Current.Unregister(AbsoluteVolumeDownHotkey);
                 _settings.Set("AbsoluteVolumeDownHotkey", value);
                 HotkeyManager.Current.Register(AbsoluteVolumeDownHotkey);
+            }
+        }
+
+        public HotkeyData SwitchPlaybackDeviceHotkey
+        {
+            get => _settings.Get("SwitchPlaybackDeviceHotkey", new HotkeyData { });
+            set
+            {
+                HotkeyManager.Current.Unregister(SwitchPlaybackDeviceHotkey);
+                _settings.Set("SwitchPlaybackDeviceHotkey", value);
+                HotkeyManager.Current.Register(SwitchPlaybackDeviceHotkey);
+            }
+        }
+
+        public HotkeyData SwitchRecordingDeviceHotkey
+        {
+            get => _settings.Get("SwitchRecordingDeviceHotkey", new HotkeyData { });
+            set
+            {
+                HotkeyManager.Current.Unregister(SwitchRecordingDeviceHotkey);
+                _settings.Set("SwitchRecordingDeviceHotkey", value);
+                HotkeyManager.Current.Register(SwitchRecordingDeviceHotkey);
+            }
+        }
+
+        public OsdPosition DeviceSwitchOsdPosition
+        {
+            get => _settings.Get("DeviceSwitchOsdPosition", OsdPosition.BottomCenter);
+            set => _settings.Set("DeviceSwitchOsdPosition", value);
+        }
+
+        public OsdScreenMode DeviceSwitchOsdScreenMode
+        {
+            get => _settings.Get("DeviceSwitchOsdScreenMode", OsdScreenMode.PrimaryScreen);
+            set => _settings.Set("DeviceSwitchOsdScreenMode", value);
+        }
+
+        public int DeviceSwitchOsdDurationMs
+        {
+            get => _settings.Get("DeviceSwitchOsdDurationMs", 2500);
+            set => _settings.Set("DeviceSwitchOsdDurationMs", value);
+        }
+
+        public List<string> ExcludedSwitchDeviceIds
+        {
+            get => _settings.Get("ExcludedSwitchDeviceIds", new List<string>());
+            set => _settings.Set("ExcludedSwitchDeviceIds", value ?? new List<string>());
+        }
+
+        public List<string> AppOrderList
+        {
+            get => _settings.Get("AppOrderList", new List<string>());
+            set
+            {
+                _settings.Set("AppOrderList", value ?? new List<string>());
+                AppDisplayPreferencesChanged?.Invoke();
+            }
+        }
+
+        public List<string> HiddenAppIds
+        {
+            get => _settings.Get("HiddenAppIds", new List<string>());
+            set
+            {
+                _settings.Set("HiddenAppIds", value ?? new List<string>());
+                AppDisplayPreferencesChanged?.Invoke();
+            }
+        }
+
+        public bool ShowMediaFlyout
+        {
+            get => _settings.Get("ShowMediaFlyout", true);
+            set
+            {
+                _settings.Set("ShowMediaFlyout", value);
+                ShowMediaFlyoutChanged?.Invoke(value);
             }
         }
 

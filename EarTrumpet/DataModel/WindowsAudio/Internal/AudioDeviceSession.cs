@@ -16,6 +16,8 @@ namespace EarTrumpet.DataModel.WindowsAudio.Internal
 {
     class AudioDeviceSession : BindableBase, IAudioSessionEvents, IAudioDeviceSession, IAudioDeviceSessionInternal
     {
+        public event Action<AudioSessionDisconnectReason> SessionResetRequested;
+
         public IAudioDevice Parent
         {
             get
@@ -431,7 +433,19 @@ namespace EarTrumpet.DataModel.WindowsAudio.Internal
             }));
         }
 
-        void IAudioSessionEvents.OnSessionDisconnected(AudioSessionDisconnectReason DisconnectReason) => DisconnectSession();
+        void IAudioSessionEvents.OnSessionDisconnected(AudioSessionDisconnectReason DisconnectReason)
+        {
+            Trace.WriteLine($"AudioDeviceSession OnSessionDisconnected {ExeName} {Id} Reason={DisconnectReason}");
+            DisconnectSession();
+
+            if (DisconnectReason == AudioSessionDisconnectReason.FormatChanged ||
+                DisconnectReason == AudioSessionDisconnectReason.ServerShutdown ||
+                DisconnectReason == AudioSessionDisconnectReason.DeviceRemoval ||
+                DisconnectReason == AudioSessionDisconnectReason.ExclusiveModeOverride)
+            {
+                SessionResetRequested?.Invoke(DisconnectReason);
+            }
+        }
 
         void IAudioSessionEvents.OnChannelVolumeChanged(uint ChannelCount, IntPtr afNewChannelVolume, uint ChangedChannel, ref Guid EventContext)
         {

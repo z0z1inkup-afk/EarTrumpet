@@ -25,19 +25,19 @@ namespace EarTrumpet
                         {
                             new ContextMenuItem
                             {
-                                DisplayName = "Developer options",
+                                DisplayName = "开发者选项",
                                 Children = new List<ContextMenuItem>
                                 {
                                     new ContextMenuItem
                                     {
-                                        DisplayName = "Remove all devices",
+                                        DisplayName = "移除所有设备",
                                         Command = new RelayCommand(DebugRemoveAllDevices),
                                         Glyph = "\xE894",
                                         IsChecked = true,
                                     },
                                     new ContextMenuItem
                                     {
-                                        DisplayName = "Add mock device",
+                                        DisplayName = "添加模拟设备",
                                         Command = new RelayCommand(DebugAddMockDevice),
                                         Glyph = "\xE948",
                                         IsChecked = true,
@@ -45,7 +45,7 @@ namespace EarTrumpet
                                     new ContextMenuSeparator(),
                                     new ContextMenuItem
                                     {
-                                        DisplayName = "View colors",
+                                        DisplayName = "查看配色表",
                                         Command = new RelayCommand(() => ProcessHelper.StartNoThrow("EarTrumpet.ColorTool.exe")),
                                         Glyph = "\xE790",
                                         IsChecked = true,

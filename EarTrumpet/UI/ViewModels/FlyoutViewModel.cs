@@ -32,13 +32,15 @@ namespace EarTrumpet.UI.ViewModels
         private readonly Dispatcher _currentDispatcher = Dispatcher.CurrentDispatcher;
         private readonly Action _returnFocusToTray;
         private readonly AppSettings _settings;
+        private readonly Func<bool> _shouldIgnoreDeactivate;
         private bool _closedDuringOpen;
         private MouseHook _mh;
         private Rect _winRect;
 
-        public FlyoutViewModel(DeviceCollectionViewModel mainViewModel, Action returnFocusToTray, AppSettings settings)
+        public FlyoutViewModel(DeviceCollectionViewModel mainViewModel, Action returnFocusToTray, AppSettings settings, Func<bool> shouldIgnoreDeactivate = null)
         {
             _settings = settings;
+            _shouldIgnoreDeactivate = shouldIgnoreDeactivate;
             IsExpanded = _settings.IsExpanded;
             Dialog = new ModalDialogViewModel();
             Devices = new ObservableCollection<DeviceViewModel>();
@@ -76,11 +78,40 @@ namespace EarTrumpet.UI.ViewModels
             ChangeState(FlyoutViewState.Hidden);
         }
 
+        private void AttachDeviceListeners(DeviceViewModel device)
+        {
+            device.Apps.CollectionChanged += Apps_CollectionChanged;
+            device.VisibleApps.CollectionChanged += VisibleOrHiddenApps_CollectionChanged;
+            device.HiddenApps.CollectionChanged += VisibleOrHiddenApps_CollectionChanged;
+            device.PropertyChanged += Device_PropertyChanged;
+        }
+
+        private void DetachDeviceListeners(DeviceViewModel device)
+        {
+            device.Apps.CollectionChanged -= Apps_CollectionChanged;
+            device.VisibleApps.CollectionChanged -= VisibleOrHiddenApps_CollectionChanged;
+            device.HiddenApps.CollectionChanged -= VisibleOrHiddenApps_CollectionChanged;
+            device.PropertyChanged -= Device_PropertyChanged;
+        }
+
+        private void VisibleOrHiddenApps_CollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+        {
+            InvalidateWindowSize();
+        }
+
+        private void Device_PropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(DeviceViewModel.IsHiddenExpanded))
+            {
+                InvalidateWindowSize();
+            }
+        }
+
         private void AddDevice(DeviceViewModel device)
         {
             if (IsExpanded || Devices.Count == 0)
             {
-                device.Apps.CollectionChanged += Apps_CollectionChanged;
+                AttachDeviceListeners(device);
                 Devices.Insert(0, device);
             }
         }
@@ -106,7 +137,7 @@ namespace EarTrumpet.UI.ViewModels
             var existing = Devices.FirstOrDefault(d => d.Id == id);
             if (existing != null)
             {
-                existing.Apps.CollectionChanged -= Apps_CollectionChanged;
+                DetachDeviceListeners(existing);
                 Devices.Remove(existing);
             }
         }
@@ -171,8 +202,12 @@ namespace EarTrumpet.UI.ViewModels
                 {
                     // We found the device in AllDevices which was not in Devices.
                     // Thus: We are collapsed and can dump the single device in Devices:
+                    foreach (var d in Devices)
+                    {
+                        DetachDeviceListeners(d);
+                    }
                     Devices.Clear();
-                    foundAllDevice.Apps.CollectionChanged += Apps_CollectionChanged;
+                    AttachDeviceListeners(foundAllDevice);
                     Devices.Add(foundAllDevice);
                 }
             }
@@ -200,7 +235,7 @@ namespace EarTrumpet.UI.ViewModels
                 {
                     if (!Devices.Contains(device))
                     {
-                        device.Apps.CollectionChanged += Apps_CollectionChanged;
+                        AttachDeviceListeners(device);
                         Devices.Insert(0, device);
                     }
                 }
@@ -213,7 +248,7 @@ namespace EarTrumpet.UI.ViewModels
                     var device = Devices[i];
                     if (device.Id != _mainViewModel.Default?.Id)
                     {
-                        device.Apps.CollectionChanged -= Apps_CollectionChanged;
+                        DetachDeviceListeners(device);
                         Devices.Remove(device);
                     }
                 }
@@ -375,6 +410,10 @@ namespace EarTrumpet.UI.ViewModels
         public void OnDeactivated(object sender, EventArgs e)
         {
             if (State == FlyoutViewState.Opening)
+            {
+                return;
+            }
+            if (_shouldIgnoreDeactivate != null && _shouldIgnoreDeactivate())
             {
                 return;
             }

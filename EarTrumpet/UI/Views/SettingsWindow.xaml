@@ -159,6 +159,103 @@
                                     Content="{Binding AbsoluteVolumeDownHotkey}"
                                     IsTabStop="False" />
                 </Grid>
+                <TextBlock Style="{StaticResource BodyText}" Text="切换默认输出设备" />
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center"
+                               Style="{StaticResource BodySubText}"
+                               Text="{x:Static resx:Resources.DefaultHotkeyDescriptionText}" />
+                    <TextBlock Grid.Column="1"
+                               VerticalAlignment="Center"
+                               Style="{StaticResource BodyText}"
+                               Text="{Binding DefaultSwitchPlaybackDeviceHotkey}" />
+                    <TextBlock Grid.Row="1"
+                               VerticalAlignment="Center"
+                               Style="{StaticResource BodySubText}"
+                               Text="{x:Static resx:Resources.HotkeyDescriptionText}" />
+                    <ContentControl Grid.Row="1"
+                                    Grid.Column="1"
+                                    Content="{Binding SwitchPlaybackDeviceHotkey}"
+                                    IsTabStop="False" />
+                </Grid>
+                <TextBlock Style="{StaticResource BodyText}" Text="切换默认输入设备" />
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock VerticalAlignment="Center"
+                               Style="{StaticResource BodySubText}"
+                               Text="{x:Static resx:Resources.DefaultHotkeyDescriptionText}" />
+                    <TextBlock Grid.Column="1"
+                               VerticalAlignment="Center"
+                               Style="{StaticResource BodyText}"
+                               Text="{Binding DefaultSwitchRecordingDeviceHotkey}" />
+                    <TextBlock Grid.Row="1"
+                               VerticalAlignment="Center"
+                               Style="{StaticResource BodySubText}"
+                               Text="{x:Static resx:Resources.HotkeyDescriptionText}" />
+                    <ContentControl Grid.Row="1"
+                                    Grid.Column="1"
+                                    Content="{Binding SwitchRecordingDeviceHotkey}"
+                                    IsTabStop="False" />
+                </Grid>
+                <TextBlock Margin="12,18,12,6" Style="{StaticResource BodyText}" Text="设备切换悬浮提示框 (OSD)" />
+                <Grid Margin="12,0,12,12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="200" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0"
+                               Grid.Column="0"
+                               Margin="0,6,8,6"
+                               VerticalAlignment="Center"
+                               Style="{StaticResource BodySubText}"
+                               Text="显示位置" />
+                    <ComboBox Grid.Row="0"
+                              Grid.Column="1"
+                              Margin="0,4"
+                              DisplayMemberPath="Label"
+                              ItemsSource="{Binding OsdPositionOptions}"
+                              SelectedValue="{Binding SelectedOsdPosition, Mode=TwoWay}"
+                              SelectedValuePath="Value" />
+                    <TextBlock Grid.Row="1"
+                               Grid.Column="0"
+                               Margin="0,6,8,6"
+                               VerticalAlignment="Center"
+                               Style="{StaticResource BodySubText}"
+                               Text="显示屏幕" />
+                    <ComboBox Grid.Row="1"
+                              Grid.Column="1"
+                              Margin="0,4"
+                              DisplayMemberPath="Label"
+                              ItemsSource="{Binding OsdScreenModeOptions}"
+                              SelectedValue="{Binding SelectedOsdScreenMode, Mode=TwoWay}"
+                              SelectedValuePath="Value" />
+                    <Button Grid.Row="2"
+                            Grid.Column="1"
+                            Margin="0,8,0,0"
+                            Padding="14,6"
+                            HorizontalAlignment="Left"
+                            Command="{Binding PreviewOsdCommand}"
+                            Content="预览提示框" />
+                </Grid>
             </StackPanel>
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:EarTrumpetMouseSettingsPageViewModel}">
@@ -176,6 +273,12 @@
                 <CheckBox HorizontalAlignment="Left"
                           Content="{x:Static resx:Resources.SettingsUseLogarithmicVolume}"
                           IsChecked="{Binding UseLogarithmicVolume, Mode=TwoWay}" />
+                <CheckBox HorizontalAlignment="Left"
+                          Content="在音量弹窗上方显示多媒体播放控制卡片"
+                          IsChecked="{Binding ShowMediaFlyout, Mode=TwoWay}" />
+                <CheckBox HorizontalAlignment="Left"
+                          Content="开机时自动启动 EarTrumpet"
+                          IsChecked="{Binding RunAtStartup, Mode=TwoWay}" />
             </StackPanel>
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:EarTrumpetLegacySettingsPageViewModel}">
