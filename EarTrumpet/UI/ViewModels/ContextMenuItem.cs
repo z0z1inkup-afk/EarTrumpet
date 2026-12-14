@@ -16,4 +16,12 @@ namespace EarTrumpet.UI.ViewModels
     public class ContextMenuSeparator : ContextMenuItem
     {
     }
+
+    public class ContextMenuHeader : ContextMenuItem
+    {
+        public ContextMenuHeader()
+        {
+            IsEnabled = false;
+        }
+    }
 }

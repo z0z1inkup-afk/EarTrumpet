@@ -8,7 +8,7 @@
         xmlns:resx="clr-namespace:EarTrumpet.Properties"
         xmlns:views="clr-namespace:EarTrumpet.UI.Views"
         xmlns:vm="clr-namespace:EarTrumpet.UI.ViewModels"
-        Title="EarTrumpet"
+        Title="ToneLux"
         Width="{StaticResource WindowAndItemSize}"
         Theme:Brush.Foreground="Text"
         Theme:Options.Scope="Flyout"
@@ -25,6 +25,7 @@
         ShowInTaskbar="False"
         SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display"
+        Topmost="True"
         UseLayoutRounding="True"
         WindowStyle="None">
     <Window.Resources>
@@ -93,8 +94,13 @@
         </DataTemplate>
     </Window.Resources>
     <Grid x:Name="LayoutRoot">
-        <ScrollViewer Name="BaseVisual" VerticalScrollBarVisibility="Auto">
-            <Grid Name="ContentGrid" VerticalAlignment="Top">
+        <Grid x:Name="BaseVisual">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto">
+                <Grid Name="ContentGrid" VerticalAlignment="Top">
 
                 <Border VerticalAlignment="Center" Theme:Brush.Background="FlyoutBackground">
                     <Border.Style>
@@ -187,8 +193,10 @@
                         </Button.Content>
                     </Button>
                 </Grid>
-            </Grid>
-        </ScrollViewer>
+                </Grid>
+            </ScrollViewer>
+            <ctl:BrightnessSectionControl Grid.Row="1" DataContext="{Binding BrightnessSection}" />
+        </Grid>
         <Border Name="LightDismissBorder"
                 Theme:Brush.Background="Background"
                 PreviewMouseDown="{Event:Binding OnLightDismissBorderPreviewMouseDown}">

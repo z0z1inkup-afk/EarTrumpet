@@ -18,14 +18,23 @@ namespace EarTrumpet.UI.Helpers
             var onCompleted = new EventHandler((s, e) =>
             {
                 window.Topmost = true;
+                User32.SetWindowPos(
+                    window.GetHandle(),
+                    User32.HWND_TOPMOST,
+                    0, 0, 0, 0,
+                    User32.WindowPosFlags.SWP_NOMOVE | User32.WindowPosFlags.SWP_NOSIZE | User32.WindowPosFlags.SWP_NOACTIVATE);
                 window.Focus();
                 User32.SetForegroundWindow(window.GetHandle());
                 completed();
             });
 
-            window.Topmost = false;
+            window.Topmost = true;
+            User32.SetWindowPos(
+                window.GetHandle(),
+                User32.HWND_TOPMOST,
+                0, 0, 0, 0,
+                User32.WindowPosFlags.SWP_NOMOVE | User32.WindowPosFlags.SWP_NOSIZE | User32.WindowPosFlags.SWP_NOACTIVATE);
             window.Activate();
-            BringTaskbarToFront();
 
             if (!Manager.Current.AnimationsEnabled)
             {

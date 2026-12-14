@@ -48,8 +48,6 @@ namespace EarTrumpet.UI.Views
                 };
             }
 
-            InitializeComponent();
-
             _viewModel.StateChanged += OnStateChanged;
             _viewModel.WindowSizeInvalidated += OnWindowsSizeInvalidated;
             SourceInitialized += (_, __) =>
@@ -84,6 +82,7 @@ namespace EarTrumpet.UI.Views
                     }
 
                     var taskbar = WindowsTaskbar.Current;
+                    _viewModel.RefreshBrightness();
 
                     Show();
                     EnableAcrylicIfApplicable(taskbar);
@@ -98,8 +97,14 @@ namespace EarTrumpet.UI.Views
                         WindowAnimationLibrary.BeginFlyoutEntranceAnimation(this, taskbar, () =>
                         {
                             _viewModel.ChangeState(FlyoutViewState.Open);
+                            User32.SetWindowPos(
+                                this.GetHandle(),
+                                User32.HWND_TOPMOST,
+                                0, 0, 0, 0,
+                                User32.WindowPosFlags.SWP_NOMOVE | User32.WindowPosFlags.SWP_NOSIZE | User32.WindowPosFlags.SWP_NOACTIVATE);
                             User32.SetForegroundWindow(this.GetHandle());
                             this.Activate();
+                            _mediaFlyoutWindow?.BringToTopmostNoActivate();
                         });
                     });
                     break;
@@ -245,7 +250,14 @@ namespace EarTrumpet.UI.Views
                     left = FlowDirection == FlowDirection.LeftToRight ? adjustedWorkingAreaRight - flyoutWidth - xOffset : adjustedWorkingAreaLeft + xOffset;
                     break;
             }
-            this.SetWindowPos(top, left, flyoutHeight, flyoutWidth);
+            User32.SetWindowPos(
+                this.GetHandle(),
+                User32.HWND_TOPMOST,
+                (int)left,
+                (int)top,
+                (int)flyoutWidth,
+                (int)flyoutHeight,
+                User32.WindowPosFlags.SWP_NOACTIVATE);
             _viewModel.UpdateWindowPos(top, left, flyoutHeight, flyoutWidth);
             _mediaFlyoutWindow?.SyncWithFlyout(top, left, flyoutWidth, isFlyoutOpen: true, workingAreaTop: adjustedWorkingAreaTop + yOffset);
         }

@@ -1,5 +1,7 @@
 using EarTrumpet.DataModel.Audio;
+using EarTrumpet.DataModel.Brightness;
 using EarTrumpet.DataModel.Media;
+using EarTrumpet.DataModel.Taskbar;
 using EarTrumpet.DataModel.WindowsAudio;
 using EarTrumpet.Diagnosis;
 using EarTrumpet.Extensibility;
@@ -46,6 +48,8 @@ namespace EarTrumpet
         private DeviceSwitchOsdWindow _deviceSwitchOsd;
         private SmtcMediaService _smtcMediaService;
         private MediaFlyoutWindow _mediaFlyoutWindow;
+        private BrightnessManager _brightnessManager;
+        private TaskbarTransparencyManager _taskbarTransparencyManager;
 
         public static AppSettings Settings { get; private set; }
 
@@ -99,6 +103,9 @@ namespace EarTrumpet
             var mediaViewModel = new MediaFlyoutViewModel(_smtcMediaService);
             _mediaFlyoutWindow = new MediaFlyoutWindow(mediaViewModel);
 
+            _brightnessManager = new BrightnessManager();
+            Exit += (_, __) => _brightnessManager?.Dispose();
+
             _flyoutViewModel = new FlyoutViewModel(
                 CollectionViewModel,
                 () => _trayIcon.SetFocus(),
@@ -118,7 +125,8 @@ namespace EarTrumpet
                         return true;
                     }
                     return false;
-                });
+                },
+                _brightnessManager);
             FlyoutWindow = new FlyoutWindow(_flyoutViewModel, _mediaFlyoutWindow);
             // Initialize the FlyoutWindow last because its Show/Hide cycle will pump messages, causing UI frames
             // to be executed, breaking the assumption that startup is complete.
@@ -138,6 +146,7 @@ namespace EarTrumpet
             _recordingDeviceManager = WindowsAudioFactory.Create(AudioDeviceKind.Recording);
             _deviceSwitchOsd = new DeviceSwitchOsdWindow(Settings);
             _deviceSwitchOsd.Initialize();
+            _ = _brightnessManager.InitializeAsync();
             _ = _smtcMediaService.InitializeAsync();
             Settings.ShowMediaFlyoutChanged += enabled =>
             {
@@ -154,7 +163,15 @@ namespace EarTrumpet
             Settings.AbsoluteVolumeDownHotkeyTyped += AbsoluteVolumeDecrement;
             Settings.SwitchPlaybackDeviceHotkeyTyped += () => CycleDefaultDevice(_playbackDeviceManager, isRecording: false);
             Settings.SwitchRecordingDeviceHotkeyTyped += () => CycleDefaultDevice(_recordingDeviceManager, isRecording: true);
+            Settings.BrightnessUpHotkeyTyped += () => AdjustBrightnessByHotkey(Settings.BrightnessStep);
+            Settings.BrightnessDownHotkeyTyped += () => AdjustBrightnessByHotkey(-Settings.BrightnessStep);
             Settings.RegisterHotkeys();
+            StartupHelper.SyncStartupPathIfEnabled();
+
+            _taskbarTransparencyManager = new TaskbarTransparencyManager(Settings);
+            Exit += (_, __) => _taskbarTransparencyManager?.Dispose();
+            SessionEnding += (_, __) => _taskbarTransparencyManager?.Dispose();
+            _taskbarTransparencyManager.Start();
 
             _trayIcon.PrimaryInvoke += (_, type) => _flyoutViewModel.OpenFlyout(type);
             _trayIcon.SecondaryInvoke += (_, args) => _trayIcon.ShowContextMenu(GetTrayContextMenuItems(), args.Point);
@@ -226,18 +243,59 @@ namespace EarTrumpet
 
         private IEnumerable<ContextMenuItem> GetTrayContextMenuItems()
         {
-            var ret = new List<ContextMenuItem>(CollectionViewModel.AllDevices.OrderBy(x => x.DisplayName).Select(dev => new ContextMenuItem
+            var ret = new List<ContextMenuItem>
+            {
+                new ContextMenuHeader { DisplayName = "输出设备" }
+            };
+
+            var outputItems = CollectionViewModel.AllDevices.OrderBy(x => x.DisplayName).Select(dev => new ContextMenuItem
             {
                 DisplayName = dev.DisplayName,
                 IsChecked = dev.Id == CollectionViewModel.Default?.Id,
                 Command = new RelayCommand(() => dev.MakeDefaultDevice()),
-            }));
+            }).ToList();
 
-            if (!ret.Any())
+            if (outputItems.Any())
+            {
+                ret.AddRange(outputItems);
+            }
+            else
             {
                 ret.Add(new ContextMenuItem
                 {
                     DisplayName = EarTrumpet.Properties.Resources.ContextMenuNoDevices,
+                    IsEnabled = false,
+                });
+            }
+
+            ret.Add(new ContextMenuSeparator());
+            ret.Add(new ContextMenuHeader { DisplayName = "输入设备" });
+
+            var inputItems = _recordingDeviceManager?.Devices?
+                .OrderBy(x => x.DisplayName)
+                .Select(dev => new ContextMenuItem
+                {
+                    DisplayName = dev.DisplayName,
+                    IsChecked = dev.Id == _recordingDeviceManager.Default?.Id,
+                    Command = new RelayCommand(() =>
+                    {
+                        if (_recordingDeviceManager != null)
+                        {
+                            _recordingDeviceManager.Default = dev;
+                        }
+                    }),
+                })
+                .ToList();
+
+            if (inputItems != null && inputItems.Any())
+            {
+                ret.AddRange(inputItems);
+            }
+            else
+            {
+                ret.Add(new ContextMenuItem
+                {
+                    DisplayName = "无可用输入设备",
                     IsEnabled = false,
                 });
             }
@@ -273,7 +331,6 @@ namespace EarTrumpet
 
             ret.AddRange(new List<ContextMenuItem>
                 {
-                    new ContextMenuItem { DisplayName = EarTrumpet.Properties.Resources.FullWindowTitleText, Command = new RelayCommand(_mixerWindow.OpenOrBringToFront) },
                     new ContextMenuItem { DisplayName = EarTrumpet.Properties.Resources.SettingsWindowText, Command = new RelayCommand(_settingsWindow.OpenOrBringToFront) },
                     new ContextMenuItem { DisplayName = EarTrumpet.Properties.Resources.ContextMenuExitTitle, Command = new RelayCommand(Shutdown) },
                 });
@@ -282,35 +339,43 @@ namespace EarTrumpet
 
         private Window CreateSettingsExperience()
         {
-            var defaultCategory = new SettingsCategoryViewModel(
-                EarTrumpet.Properties.Resources.SettingsCategoryTitle,
-                "\xE71D",
-                EarTrumpet.Properties.Resources.SettingsDescriptionText,
-                null,
-                new SettingsPageViewModel[]
+            var pages = new List<SettingsPageViewModel>
+            {
+                new SettingsGeneralPageViewModel(Settings),
+                new SettingsBrightnessPageViewModel(_brightnessManager, Settings),
+                new SettingsOsdPageViewModel(
+                    Settings,
+                    previewAudioOsd: () => _deviceSwitchOsd?.ShowForDevice(_playbackDeviceManager?.Default, false),
+                    previewBrightnessOsd: () =>
                     {
-                        new EarTrumpetShortcutsPageViewModel(Settings, () => _deviceSwitchOsd?.ShowForDevice(_playbackDeviceManager?.Default, false)),
-                        new EarTrumpetMouseSettingsPageViewModel(Settings),
-                        new EarTrumpetCommunitySettingsPageViewModel(Settings),
-                        new EarTrumpetLegacySettingsPageViewModel(Settings),
-                        new EarTrumpetAboutPageViewModel(() => _errorReporter.DisplayDiagnosticData(), Settings)
-                    });
-
-            var allCategories = new List<SettingsCategoryViewModel>();
-            allCategories.Add(defaultCategory);
+                        var monitor = _brightnessManager?.GetMonitorAtCursor() ?? _brightnessManager?.Monitors.FirstOrDefault();
+                        if (monitor != null)
+                        {
+                            _deviceSwitchOsd?.ShowForBrightness(monitor.FriendlyName, monitor.CurrentBrightness, val => monitor.SetBrightness(val));
+                        }
+                        else
+                        {
+                            _deviceSwitchOsd?.ShowForBrightness("主显示器（预览）", 75, null);
+                        }
+                    }),
+                new EarTrumpetShortcutsPageViewModel(Settings),
+                new SettingsTaskbarPageViewModel(_taskbarTransparencyManager, Settings),
+                new SettingsAboutSystemPageViewModel(() => _errorReporter.DisplayDiagnosticData(), Settings)
+            };
 
             if (AddonManager.Host.SettingsItems != null)
             {
-                allCategories.AddRange(AddonManager.Host.SettingsItems.Select(a => CreateAddonSettingsPage(a)));
+                foreach (var addonItem in AddonManager.Host.SettingsItems)
+                {
+                    var category = CreateAddonSettingsPage(addonItem);
+                    if (category?.Pages != null)
+                    {
+                        pages.AddRange(category.Pages);
+                    }
+                }
             }
 
-            var viewModel = new SettingsViewModel(EarTrumpet.Properties.Resources.SettingsWindowText, allCategories);
-
-            // 跳过仅含单个入口的主页，直接进入“通用 -> 快捷键”页面且不写入返回历史
-            viewModel.Backstack.IsDisablingUpdates = true;
-            viewModel.Selected = defaultCategory;
-            viewModel.Backstack.IsDisablingUpdates = false;
-
+            var viewModel = new SettingsViewModel("ToneLux 设置", pages);
             return new SettingsWindow { DataContext = viewModel };
         }
 
@@ -375,6 +440,29 @@ namespace EarTrumpet
 
             manager.Default = nextDevice;
             _deviceSwitchOsd?.ShowForDevice(nextDevice, isRecording);
+        }
+
+        private void AdjustBrightnessByHotkey(int delta)
+        {
+            var monitors = _brightnessManager?.Monitors;
+            if (monitors == null || monitors.Count == 0) return;
+
+            if (Settings.BrightnessSyncEnabled && monitors.Count > 1)
+            {
+                var baseMonitor = _brightnessManager.GetMonitorAtCursor() ?? monitors[0];
+                int target = Math.Max(0, Math.Min(100, baseMonitor.CurrentBrightness + delta));
+                _brightnessManager.SetAllMonitorsBrightness(target);
+                _deviceSwitchOsd?.ShowForBrightness("所有显示器", target, newVal => _brightnessManager.SetAllMonitorsBrightness(newVal));
+            }
+            else
+            {
+                var targetMonitor = _brightnessManager.GetMonitorAtCursor();
+                if (targetMonitor == null) return;
+
+                int target = Math.Max(0, Math.Min(100, targetMonitor.CurrentBrightness + delta));
+                targetMonitor.SetBrightness(target);
+                _deviceSwitchOsd?.ShowForBrightness(targetMonitor.FriendlyName, target, newVal => targetMonitor.SetBrightness(newVal));
+            }
         }
     }
 }

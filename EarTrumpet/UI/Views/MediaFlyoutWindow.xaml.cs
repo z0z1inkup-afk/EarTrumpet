@@ -98,13 +98,15 @@ namespace EarTrumpet.UI.Views
                 }
 
                 ScreenBoundsPx = new Rect(flyoutLeft, cardTop, flyoutWidth, cardHeightPx);
-                this.SetWindowPos(cardTop, flyoutLeft, cardHeightPx, flyoutWidth);
-
-                if (!_isShowing)
-                {
-                    User32.ShowWindow(this.GetHandle(), User32.SW_SHOWNOACTIVATE);
-                    _isShowing = true;
-                }
+                User32.SetWindowPos(
+                    this.GetHandle(),
+                    User32.HWND_TOPMOST,
+                    (int)flyoutLeft,
+                    (int)cardTop,
+                    (int)flyoutWidth,
+                    (int)cardHeightPx,
+                    User32.WindowPosFlags.SWP_NOACTIVATE | User32.WindowPosFlags.SWP_SHOWWINDOW);
+                _isShowing = true;
 
                 AccentPolicyLibrary.EnableAcrylic(
                     this,
@@ -114,6 +116,23 @@ namespace EarTrumpet.UI.Views
             catch (Exception ex)
             {
                 Trace.WriteLine($"MediaFlyoutWindow SyncWithFlyout failed: {ex}");
+            }
+        }
+
+        public void BringToTopmostNoActivate()
+        {
+            if (!_isOpen || !_isShowing || !ShouldShow) return;
+            try
+            {
+                User32.SetWindowPos(
+                    this.GetHandle(),
+                    User32.HWND_TOPMOST,
+                    0, 0, 0, 0,
+                    User32.WindowPosFlags.SWP_NOMOVE | User32.WindowPosFlags.SWP_NOSIZE | User32.WindowPosFlags.SWP_NOACTIVATE);
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"MediaFlyoutWindow BringToTopmostNoActivate failed: {ex}");
             }
         }
 

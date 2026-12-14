@@ -1,4 +1,5 @@
 ﻿using EarTrumpet.DataModel.Storage;
+using EarTrumpet.DataModel.Taskbar;
 using EarTrumpet.Interop.Helpers;
 using EarTrumpet.UI.Helpers;
 using System;
@@ -21,6 +22,11 @@ namespace EarTrumpet
         public event Action SwitchRecordingDeviceHotkeyTyped;
         public event Action AppDisplayPreferencesChanged;
         public event Action<bool> ShowMediaFlyoutChanged;
+        public event Action BrightnessUpHotkeyTyped;
+        public event Action BrightnessDownHotkeyTyped;
+        public event Action<bool> ShowBrightnessInFlyoutChanged;
+        public event Action<bool> BrightnessSyncEnabledChanged;
+        public event Action TaskbarTransparencySettingsChanged;
 
         private ISettingsBag _settings = StorageFactory.GetSettings();
 
@@ -33,6 +39,8 @@ namespace EarTrumpet
             HotkeyManager.Current.Register(AbsoluteVolumeDownHotkey);
             HotkeyManager.Current.Register(SwitchPlaybackDeviceHotkey);
             HotkeyManager.Current.Register(SwitchRecordingDeviceHotkey);
+            HotkeyManager.Current.Register(BrightnessUpHotkey);
+            HotkeyManager.Current.Register(BrightnessDownHotkey);
 
             HotkeyManager.Current.KeyPressed += (hotkey) =>
             {
@@ -70,6 +78,16 @@ namespace EarTrumpet
                 {
                     Trace.WriteLine("AppSettings SwitchRecordingDeviceHotkeyTyped");
                     SwitchRecordingDeviceHotkeyTyped?.Invoke();
+                }
+                else if (hotkey.Equals(BrightnessUpHotkey))
+                {
+                    Trace.WriteLine("AppSettings BrightnessUpHotkeyTyped");
+                    BrightnessUpHotkeyTyped?.Invoke();
+                }
+                else if (hotkey.Equals(BrightnessDownHotkey))
+                {
+                    Trace.WriteLine("AppSettings BrightnessDownHotkeyTyped");
+                    BrightnessDownHotkeyTyped?.Invoke();
                 }
             };
         }
@@ -202,6 +220,75 @@ namespace EarTrumpet
             {
                 _settings.Set("ShowMediaFlyout", value);
                 ShowMediaFlyoutChanged?.Invoke(value);
+            }
+        }
+
+        public bool ShowBrightnessInFlyout
+        {
+            get => _settings.Get("ShowBrightnessInFlyout", true);
+            set
+            {
+                _settings.Set("ShowBrightnessInFlyout", value);
+                ShowBrightnessInFlyoutChanged?.Invoke(value);
+            }
+        }
+
+        public bool BrightnessSyncEnabled
+        {
+            get => _settings.Get("BrightnessSyncEnabled", true);
+            set
+            {
+                _settings.Set("BrightnessSyncEnabled", value);
+                BrightnessSyncEnabledChanged?.Invoke(value);
+            }
+        }
+
+        public bool BrightnessSectionExpanded
+        {
+            get => _settings.Get("BrightnessSectionExpanded", false);
+            set => _settings.Set("BrightnessSectionExpanded", value);
+        }
+
+        public int BrightnessStep
+        {
+            get => Math.Max(1, Math.Min(20, _settings.Get("BrightnessStep", 5)));
+            set => _settings.Set("BrightnessStep", Math.Max(1, Math.Min(20, value)));
+        }
+
+        public HotkeyData BrightnessUpHotkey
+        {
+            get => _settings.Get("BrightnessUpHotkey", new HotkeyData { });
+            set
+            {
+                HotkeyManager.Current.Unregister(BrightnessUpHotkey);
+                _settings.Set("BrightnessUpHotkey", value);
+                HotkeyManager.Current.Register(BrightnessUpHotkey);
+            }
+        }
+
+        public HotkeyData BrightnessDownHotkey
+        {
+            get => _settings.Get("BrightnessDownHotkey", new HotkeyData { });
+            set
+            {
+                HotkeyManager.Current.Unregister(BrightnessDownHotkey);
+                _settings.Set("BrightnessDownHotkey", value);
+                HotkeyManager.Current.Register(BrightnessDownHotkey);
+            }
+        }
+
+        public TaskbarTransparencySettings TaskbarTransparency
+        {
+            get
+            {
+                var value = _settings.Get("TaskbarTransparency", TaskbarTransparencySettings.CreateDefault());
+                return (value ?? TaskbarTransparencySettings.CreateDefault()).Normalize();
+            }
+            set
+            {
+                var normalized = (value ?? TaskbarTransparencySettings.CreateDefault()).Normalize();
+                _settings.Set("TaskbarTransparency", normalized);
+                TaskbarTransparencySettingsChanged?.Invoke();
             }
         }
 

@@ -1,4 +1,5 @@
-﻿using EarTrumpet.UI.Helpers;
+﻿using EarTrumpet.DataModel.Brightness;
+using EarTrumpet.UI.Helpers;
 using EarTrumpet.Interop.Helpers;
 using System;
 using System.Collections.ObjectModel;
@@ -26,6 +27,7 @@ namespace EarTrumpet.UI.ViewModels
         public ICommand ExpandCollapse { get; private set; }
         public InputType LastInput { get; private set; }
         public ICommand DisplaySettingsChanged { get; }
+        public BrightnessSectionViewModel BrightnessSection { get; }
 
         private readonly DeviceCollectionViewModel _mainViewModel;
         private readonly DispatcherTimer _deBounceTimer;
@@ -33,14 +35,21 @@ namespace EarTrumpet.UI.ViewModels
         private readonly Action _returnFocusToTray;
         private readonly AppSettings _settings;
         private readonly Func<bool> _shouldIgnoreDeactivate;
+        private readonly BrightnessManager _brightnessManager;
         private bool _closedDuringOpen;
         private MouseHook _mh;
         private Rect _winRect;
 
-        public FlyoutViewModel(DeviceCollectionViewModel mainViewModel, Action returnFocusToTray, AppSettings settings, Func<bool> shouldIgnoreDeactivate = null)
+        public FlyoutViewModel(DeviceCollectionViewModel mainViewModel, Action returnFocusToTray, AppSettings settings, Func<bool> shouldIgnoreDeactivate = null, BrightnessManager brightnessManager = null)
         {
             _settings = settings;
             _shouldIgnoreDeactivate = shouldIgnoreDeactivate;
+            _brightnessManager = brightnessManager;
+            if (_brightnessManager != null)
+            {
+                BrightnessSection = new BrightnessSectionViewModel(_brightnessManager, _settings);
+                BrightnessSection.LayoutInvalidated += InvalidateWindowSize;
+            }
             IsExpanded = _settings.IsExpanded;
             Dialog = new ModalDialogViewModel();
             Devices = new ObservableCollection<DeviceViewModel>();
@@ -69,6 +78,11 @@ namespace EarTrumpet.UI.ViewModels
         public void UpdateWindowPos(double top, double left, double height, double width)
         {
             _winRect = new Rect(left, top, width, height);
+        }
+
+        public void RefreshBrightness()
+        {
+            _ = _brightnessManager?.RefreshCurrentLevelsAsync();
         }
 
         private void OnDeBounceTimerTick(object sender, EventArgs e)

@@ -14,6 +14,10 @@ namespace EarTrumpet.UI.Controls
             {
                 key = "ContextMenuSeparatorTemplate";
             }
+            else if (item is ContextMenuHeader)
+            {
+                key = "ContextMenuHeaderTemplate";
+            }
             else if (item is ContextMenuItem && ((ContextMenuItem)item).Children != null)
             {
                 key = "ContextMenuSubItemTemplate";

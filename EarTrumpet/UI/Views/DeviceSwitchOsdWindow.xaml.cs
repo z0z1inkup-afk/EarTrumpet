@@ -108,12 +108,22 @@ namespace EarTrumpet.UI.Views
         {
             if (device == null) return;
 
+            _viewModel.SetDevice(device, isRecording);
+            ShowAndPosition();
+        }
+
+        public void ShowForBrightness(string displayName, int percent, Action<int> onAdjust)
+        {
+            _viewModel.SetBrightness(displayName, percent, onAdjust);
+            ShowAndPosition();
+        }
+
+        private void ShowAndPosition()
+        {
             if (!_isInitialized)
             {
                 Initialize();
             }
-
-            _viewModel.SetDevice(device, isRecording);
 
             if (!IsVisible)
             {
@@ -180,7 +190,14 @@ namespace EarTrumpet.UI.Views
                     break;
             }
 
-            this.SetWindowPos(top, left, hPx, wPx);
+            User32.SetWindowPos(
+                this.GetHandle(),
+                User32.HWND_TOPMOST,
+                (int)left,
+                (int)top,
+                (int)wPx,
+                (int)hPx,
+                User32.WindowPosFlags.SWP_NOACTIVATE | User32.WindowPosFlags.SWP_SHOWWINDOW);
         }
 
         private void ResetHideTimer()
@@ -240,7 +257,8 @@ namespace EarTrumpet.UI.Views
 
         private void Window_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
-            _viewModel.IncrementVolume(Math.Sign(e.Delta) * 2);
+            int step = _viewModel.Mode == OsdMode.Brightness ? _settings.BrightnessStep : 2;
+            _viewModel.IncrementVolume(Math.Sign(e.Delta) * step);
             ResetHideTimer();
             e.Handled = true;
         }

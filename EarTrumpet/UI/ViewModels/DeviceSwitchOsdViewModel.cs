@@ -8,23 +8,52 @@ using System.Windows.Input;
 
 namespace EarTrumpet.UI.ViewModels
 {
+    public enum OsdMode
+    {
+        AudioDevice,
+        Brightness
+    }
+
     public class DeviceSwitchOsdViewModel : BindableBase
     {
         private IAudioDevice _device;
         private bool _isRecording;
+        private OsdMode _mode = OsdMode.AudioDevice;
+        private string _brightnessDisplayName;
+        private int _brightnessPercent;
+        private Action<int> _onBrightnessAdjust;
 
-        public string DisplayName => _device?.DisplayName ?? "";
-        public bool IsMuted => _device?.IsMuted ?? false;
-        public bool IsRecording => _isRecording;
+        public OsdMode Mode => _mode;
+        public string DisplayName => _mode == OsdMode.Brightness ? (_brightnessDisplayName ?? "") : (_device?.DisplayName ?? "");
+        public bool IsMuted => _mode == OsdMode.AudioDevice && (_device?.IsMuted ?? false);
+        public bool IsRecording => _mode == OsdMode.AudioDevice && _isRecording;
 
         public int Volume
         {
-            get => _device != null ? _device.Volume.ToVolumeInt() : 0;
+            get
+            {
+                if (_mode == OsdMode.Brightness)
+                {
+                    return _brightnessPercent;
+                }
+                return _device != null ? _device.Volume.ToVolumeInt() : 0;
+            }
             set
             {
+                var clamped = Math.Max(0, Math.Min(100, value));
+                if (_mode == OsdMode.Brightness)
+                {
+                    if (_brightnessPercent != clamped)
+                    {
+                        _brightnessPercent = clamped;
+                        RaisePropertyChanged(nameof(Volume));
+                        _onBrightnessAdjust?.Invoke(clamped);
+                    }
+                    return;
+                }
+
                 if (_device != null)
                 {
-                    var clamped = Math.Max(0, Math.Min(100, value));
                     _device.Volume = clamped / 100f;
                     RaisePropertyChanged(nameof(Volume));
                     RaisePropertyChanged(nameof(IconType));
@@ -36,6 +65,11 @@ namespace EarTrumpet.UI.ViewModels
         {
             get
             {
+                if (_mode == OsdMode.Brightness)
+                {
+                    return "Brightness";
+                }
+
                 if (_isRecording)
                 {
                     return IsMuted ? "MicMuted" : "Mic";
@@ -67,7 +101,7 @@ namespace EarTrumpet.UI.ViewModels
         {
             ToggleMute = new RelayCommand(() =>
             {
-                if (_device != null)
+                if (_mode == OsdMode.AudioDevice && _device != null)
                 {
                     _device.IsMuted = !_device.IsMuted;
                 }
@@ -81,6 +115,8 @@ namespace EarTrumpet.UI.ViewModels
                 _device.PropertyChanged -= OnDevicePropertyChanged;
             }
 
+            _mode = OsdMode.AudioDevice;
+            _onBrightnessAdjust = null;
             _device = device;
             _isRecording = isRecording;
 
@@ -88,6 +124,23 @@ namespace EarTrumpet.UI.ViewModels
             {
                 _device.PropertyChanged += OnDevicePropertyChanged;
             }
+
+            RaiseAllProperties();
+        }
+
+        public void SetBrightness(string displayName, int percent, Action<int> onAdjust)
+        {
+            if (_device != null)
+            {
+                _device.PropertyChanged -= OnDevicePropertyChanged;
+                _device = null;
+            }
+
+            _mode = OsdMode.Brightness;
+            _isRecording = false;
+            _brightnessDisplayName = displayName;
+            _brightnessPercent = Math.Max(0, Math.Min(100, percent));
+            _onBrightnessAdjust = onAdjust;
 
             RaiseAllProperties();
         }
@@ -117,6 +170,7 @@ namespace EarTrumpet.UI.ViewModels
 
         private void RaiseAllProperties()
         {
+            RaisePropertyChanged(nameof(Mode));
             RaisePropertyChanged(nameof(DisplayName));
             RaisePropertyChanged(nameof(IsMuted));
             RaisePropertyChanged(nameof(IsRecording));

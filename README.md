@@ -1,12 +1,12 @@
 > **声明 / Attribution**  
-> 本项目是基于官方开源项目 **[File-New-Project/EarTrumpet](https://github.com/File-New-Project/EarTrumpet)** 的个人深度定制版本（Fork）。  
+> **ToneLux**（声音 *Tone* + 照度 *Lux*）是基于官方开源项目 **[File-New-Project/EarTrumpet](https://github.com/File-New-Project/EarTrumpet)** 的深度定制增强版（Fork）。  
 > 本仓库完整遵循并保留原项目的 **[LICENSE](./LICENSE)**（包含顶部的 Excluded Entities 条款与 MIT License 声明），原始代码版权与功劳归原作者 David Golden、Rafael Rivera、Dave Amenta 及全体贡献者所有。
 
 ---
 
-## 本 Fork 新增功能与定制修改说明
+## ToneLux 新增功能与定制修改说明
 
-相较于上游 `File-New-Project/EarTrumpet`，本版本新增并优化了以下功能：
+相较于上游 `File-New-Project/EarTrumpet`，**ToneLux**（输出程序 `Build\Release\ToneLux.exe`）新增并优化了以下功能：
 
 1. **修复 Dolby Access 调节音效后应用音量条全部消失**
    - 监听音频会话 `FormatChanged`、`ServerShutdown`、`DeviceRemoval`、`ExclusiveModeOverride` 断开事件，采用 450ms 防抖重建 `IAudioSessionManager2` 并在打开弹窗时对空会话设备执行兜底刷新，解决切换空间音效或 EQ 后应用列表永久空白的问题。
@@ -19,12 +19,19 @@
    - 在应用右键弹出工具栏中新增“隐藏此应用 / 取消隐藏此应用”按钮，已隐藏的应用收纳到底部可折叠的 `已隐藏的应用 (N)` 区域，主弹窗高度自动联动适配。
 4. **主弹窗上方 SMTC 媒体播放控制卡片（支持自主开关）**
    - 接入 Windows `GlobalSystemMediaTransportControlsSessionManager`（SMTC），播放音视频时在主弹窗上方浮现独立伴生卡片（显示封面、标题、歌手、上一首 / 播放暂停 / 下一首），拦截 `WM_MOUSEACTIVATE` 确保点击切歌不关闭主弹窗，点击外部同步自动隐藏；
-   - 可在 **设置 → 社区设置** 中勾选或取消「在音量弹窗上方显示多媒体播放控制卡片」。
-5. **设置体验与中文化优化**
-   - 打开设置窗口跳过仅含单个入口的主页，直接进入「通用 → 快捷键」二级页（保留左上角「主页」入口）；
-   - 补全设置页缺失的简体中文翻译（“社区设置”、“使用对数音量刻度”）及 Debug 模式托盘调试菜单汉化。
-6. **绿色独立版开机自启**
-   - 新增基于当前用户注册表 `HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run` 的免管理员权限开机自启开关（**设置 → 社区设置 → 开机时自动启动 EarTrumpet**）。
+   - 可在 **设置 → 常规** 中勾选或取消「在音量弹窗上方显示多媒体播放控制卡片」。
+5. **显示器硬件亮度调节（WMI + DDC/CI 双引擎）**
+   - 主弹窗底部新增自适应亮度调节区（单屏极简滑块 / 多屏折叠总控与展开独立调节 + 强拉齐联动 + 行内鼠标滚轮微调）；
+   - 支持 WMI 内置屏与 `dxva2.dll` DDC/CI 外接屏（含 HighLevel 与 VCP 双通道），并支持「增加/降低显示器亮度」全局快捷键与小太阳 Fluent OSD。
+6. **内置任务栏透明引擎（类 TranslucentTB）**
+   - 在设置中提供独立的 **「任务栏透明」** 导航页，默认开启「在桌面时」全透明（Clear）；
+   - 支持 5 种外观模式（全透明 / 亚克力 / 模糊 / 不透明 / 正常）与 7 大动态场景规则（节电模式、任务视图、搜索菜单、开始菜单、窗口最大化、打开任何窗口、在桌面时），支持多屏独立判定、忽略进程防误判、`explorer.exe` 重启自恢复及退出自动还原原生任务栏。
+7. **Win11 Fluent 圆角卡片风设置窗口 & 托盘交互增强**
+   - 重构为 6 项扁平侧边导航（常规 / 显示器亮度 / 悬浮提示 / 快捷键 / 任务栏透明 / 关于与系统），适配深/浅色与高对比度主题；
+   - 托盘右键菜单支持「输出设备」与「输入设备」分组静默切换；全屏/无边框游戏前置时弹窗与媒体卡片保持 `HWND_TOPMOST` 置顶。
+8. **ToneLux 品牌重塑、像素级锐利托盘图标与开机自启路径自愈**
+   - 输出程序 `ToneLux.exe`（保持 `HKCU\Software\EarTrumpet` 注册表配置无损继承），并针对 100% DPI（16×16）与高 DPI 像素对齐重绘托盘矢量图标；
+   - 支持基于 `HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run\ToneLux` 的免管理员开机自启，并在每次启动时自动校验与同步绿色便携版当前路径。
 
 ### 本地编译要求
 - Visual Studio 2022（或 Build Tools），需包含 **.NET Framework 4.6.2 Targeting Pack** 与 **Windows 10/11 SDK (`>= 10.0.17763.0`)**。

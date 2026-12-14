@@ -18,7 +18,7 @@ namespace EarTrumpet.Extensibility.Shared
                 {
                     Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary
                     {
-                        Source = new Uri($"/EarTrumpet;component/Addons/{addonNamespace}/AddonResources.xaml", UriKind.RelativeOrAbsolute)
+                        Source = new Uri($"/ToneLux;component/Addons/{addonNamespace}/AddonResources.xaml", UriKind.RelativeOrAbsolute)
                     });
                 }
                 else

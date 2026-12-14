@@ -9,7 +9,7 @@
     <OutputType>WinExe</OutputType>
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>EarTrumpet</RootNamespace>
-    <AssemblyName>EarTrumpet</AssemblyName>
+    <AssemblyName>ToneLux</AssemblyName>
     <TargetFrameworkVersion>v4.6.2</TargetFrameworkVersion>
     <FileAlignment>512</FileAlignment>
     <PlatformTarget>x86</PlatformTarget>
@@ -21,7 +21,7 @@
     <UseVSHostingProcess>false</UseVSHostingProcess>
     <CodeAnalysisRuleSet>MinimumRecommendedRules.ruleset</CodeAnalysisRuleSet>
     <TargetFrameworkProfile />
-    <ApplicationIcon>Assets\Icon-Light.ico</ApplicationIcon>
+    <ApplicationIcon>Assets\ToneLux.ico</ApplicationIcon>
     <ApplicationManifest>App.manifest</ApplicationManifest>
     <NuGetPackageImportStamp>
     </NuGetPackageImportStamp>
@@ -165,6 +165,16 @@
     <Compile Include="DataModel\Audio\Mocks\AudioDeviceSession.cs" />
     <Compile Include="DataModel\WindowsAudio\AudioDeviceKind.cs" />
     <Compile Include="DataModel\Media\SmtcMediaService.cs" />
+    <Compile Include="DataModel\Brightness\BrightnessBackendType.cs" />
+    <Compile Include="DataModel\Brightness\MonitorBrightnessItem.cs" />
+    <Compile Include="DataModel\Brightness\BrightnessManager.cs" />
+    <Compile Include="DataModel\Taskbar\ITaskbarRenderer.cs" />
+    <Compile Include="DataModel\Taskbar\SwcaTaskbarRenderer.cs" />
+    <Compile Include="DataModel\Taskbar\TaskbarStateMonitor.cs" />
+    <Compile Include="DataModel\Taskbar\TaskbarTransparencyManager.cs" />
+    <Compile Include="DataModel\Taskbar\TaskbarTransparencySettings.cs" />
+    <Compile Include="DataModel\Taskbar\TaskbarWindowEnumerator.cs" />
+    <Compile Include="DataModel\Taskbar\XamlTapTaskbarRenderer.cs" />
     <Compile Include="DataModel\WindowsAudio\IAudioDeviceManagerWindowsAudio.cs" />
     <Compile Include="DataModel\Audio\IAudioDeviceSessionComparer.cs" />
     <Compile Include="DataModel\WindowsAudio\IAudioDeviceWindowsAudio.cs" />
@@ -212,7 +222,7 @@
     <Compile Include="Interop\SafeHandles\HMODULE.cs" />
     <Compile Include="Interop\SIZE.cs" />
     <Compile Include="UI\Behaviors\FrameworkElementEx.cs" />
-    <Compile Include="UI\Behaviors\ComboBoxEx.cs" />
+    <Compile Include="UI\Behaviors\ButtonEx.cs" />
     <Compile Include="UI\Controls\AppPopup.cs" />
     <Compile Include="UI\Controls\ImageEx.cs" />
     <Compile Include="UI\Helpers\IShellNotifyIconSource.cs" />
@@ -222,7 +232,6 @@
     <Compile Include="Interop\Helpers\WindowSizeHelper.cs" />
     <Compile Include="Interop\NotifyIconData.cs" />
     <Compile Include="Interop\SndVolSSO.cs" />
-    <Compile Include="UI\Behaviors\ButtonEx.cs" />
     <Compile Include="UI\Behaviors\ScrollViewerEx.cs" />
     <Compile Include="UI\Behaviors\TextBoxEx.cs" />
     <Compile Include="UI\Controls\ListView.cs" />
@@ -243,8 +252,12 @@
     <Compile Include="UI\Themes\ThemeBindingInfo.cs" />
     <Compile Include="UI\Helpers\TaskbarIconSource.cs" />
     <Compile Include="UI\ViewModels\BackstackViewModel.cs" />
-    <Compile Include="UI\ViewModels\EarTrumpetCommunitySettingsPageViewModel.cs" />
-    <Compile Include="UI\ViewModels\EarTrumpetMouseSettingsPageViewModel.cs" />
+    <Compile Include="UI\ViewModels\SettingsGeneralPageViewModel.cs" />
+    <Compile Include="UI\ViewModels\SettingsBrightnessPageViewModel.cs" />
+    <Compile Include="UI\ViewModels\SettingsOsdPageViewModel.cs" />
+    <Compile Include="UI\ViewModels\SettingsAboutSystemPageViewModel.cs" />
+    <Compile Include="UI\ViewModels\SettingsTaskbarPageViewModel.cs" />
+    <Compile Include="UI\ViewModels\TaskbarRuleViewModel.cs" />
     <Compile Include="UI\ViewModels\EarTrumpetShortcutsPageViewModel.cs" />
     <Compile Include="Extensibility\IEarTrumpetAddonAppContent.cs" />
     <Compile Include="Extensibility\IEarTrumpetAddonDeviceContent.cs" />
@@ -297,14 +310,15 @@
     <Compile Include="Interop\STGM.cs" />
     <Compile Include="Extensions\VisualExtensions.cs" />
     <Compile Include="Interop\User32.cs" />
+    <Compile Include="Interop\Dxva2.cs" />
+    <Compile Include="Interop\DisplayConfig.cs" />
+    <Compile Include="Interop\TaskbarComposition.cs" />
     <Compile Include="Interop\Uxtheme.cs" />
     <Compile Include="Interop\RECT.cs" />
     <Compile Include="Diagnosis\CircularBufferTraceListener.cs" />
     <Compile Include="Interop\Helpers\ImmersiveSystemColors.cs" />
     <Compile Include="UI\ViewModels\AddonAboutPageViewModel.cs" />
     <Compile Include="UI\ViewModels\AdvertisedCategorySettingsViewModel.cs" />
-    <Compile Include="UI\ViewModels\EarTrumpetAboutPageViewModel.cs" />
-    <Compile Include="UI\ViewModels\EarTrumpetLegacySettingsPageViewModel.cs" />
     <Compile Include="UI\ViewModels\HotkeyViewModel.cs" />
     <Compile Include="UI\ViewModels\IFlyoutViewModel.cs" />
     <Compile Include="UI\ViewModels\IPopupHostViewModel.cs" />
@@ -312,7 +326,6 @@
     <Compile Include="UI\ViewModels\SettingsAppItemViewModel.cs" />
     <Compile Include="UI\ViewModels\SettingsPageHeaderViewModel.cs" />
     <Compile Include="UI\ViewModels\SettingsPageViewModel.cs" />
-    <Compile Include="UI\ViewModels\SettingsSearchItemViewModel.cs" />
     <Compile Include="UI\ViewModels\SettingsViewModel.cs" />
     <Compile Include="UI\ViewModels\SettingsCategoryViewModel.cs" />
     <Compile Include="Interop\Helpers\ProcessHelper.cs" />
@@ -403,6 +416,8 @@
     <Compile Include="UI\ViewModels\DeviceViewModel.cs" />
     <Compile Include="UI\ViewModels\DeviceSwitchOsdViewModel.cs" />
     <Compile Include="UI\ViewModels\MediaFlyoutViewModel.cs" />
+    <Compile Include="UI\ViewModels\MonitorBrightnessViewModel.cs" />
+    <Compile Include="UI\ViewModels\BrightnessSectionViewModel.cs" />
     <Compile Include="UI\ViewModels\FlyoutViewModel.cs" />
     <Compile Include="UI\ViewModels\FullWindowViewModel.cs" />
     <Compile Include="UI\ViewModels\DeviceCollectionViewModel.cs" />
@@ -411,6 +426,14 @@
     <Compile Include="UI\Views\AppItemView.xaml.cs">
       <DependentUpon>AppItemView.xaml</DependentUpon>
     </Compile>
+    <Compile Include="UI\Controls\BrightnessSectionControl.xaml.cs">
+      <DependentUpon>BrightnessSectionControl.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Page Include="UI\Controls\BrightnessSectionControl.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Addons\EarTrumpet.Actions\AddonResources.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -423,6 +446,52 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="UI\Themes\SettingsFluentStyles.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="UI\Views\SettingsGeneralPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="UI\Views\SettingsBrightnessPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="UI\Views\SettingsOsdPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="UI\Views\SettingsShortcutsPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="UI\Views\SettingsAboutSystemPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="UI\Views\SettingsTaskbarPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Compile Include="UI\Views\SettingsGeneralPage.xaml.cs">
+      <DependentUpon>SettingsGeneralPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="UI\Views\SettingsBrightnessPage.xaml.cs">
+      <DependentUpon>SettingsBrightnessPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="UI\Views\SettingsOsdPage.xaml.cs">
+      <DependentUpon>SettingsOsdPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="UI\Views\SettingsShortcutsPage.xaml.cs">
+      <DependentUpon>SettingsShortcutsPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="UI\Views\SettingsAboutSystemPage.xaml.cs">
+      <DependentUpon>SettingsAboutSystemPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="UI\Views\SettingsTaskbarPage.xaml.cs">
+      <DependentUpon>SettingsTaskbarPage.xaml</DependentUpon>
+    </Compile>
     <Page Include="UI\Views\SettingsWindow.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -486,6 +555,8 @@
     <Resource Include="Assets\Logo-Dark.png" />
     <Resource Include="Assets\Logo-Light.png" />
     <Resource Include="Assets\Icon-Dark.ico" />
+    <Resource Include="Assets\ToneLux.ico" />
+    <Resource Include="Assets\ToneLux_1024.png" />
     <Resource Include="Assets\Welcome.gif" />
   </ItemGroup>
   <ItemGroup>

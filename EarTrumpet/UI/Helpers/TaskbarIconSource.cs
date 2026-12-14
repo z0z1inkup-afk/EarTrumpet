@@ -72,10 +72,48 @@ namespace EarTrumpet.UI.Helpers
 
         private Icon SelectAndLoadIcon(IconKind kind)
         {
-            if (_settings.UseLegacyIcon)
+            if (!_settings.UseLegacyIcon)
             {
-                kind = IconKind.EarTrumpet;
+                int size = User32.GetSystemMetricsForDpi(User32.SystemMetrics.SM_CXSMICON, WindowsTaskbar.Dpi);
+                System.Windows.Media.Color strokeColor;
+                if (System.Windows.SystemParameters.HighContrast)
+                {
+                    strokeColor = _isMouseOver
+                        ? System.Windows.SystemColors.HighlightTextColor
+                        : System.Windows.SystemColors.WindowTextColor;
+                }
+                else if (SystemSettings.IsSystemLightTheme)
+                {
+                    strokeColor = System.Windows.Media.Color.FromRgb(0x1A, 0x1A, 0x1A);
+                }
+                else
+                {
+                    strokeColor = System.Windows.Media.Colors.White;
+                }
+
+                bool isMuted = kind == IconKind.Muted || kind == IconKind.NoDevice;
+                int waveBars;
+                switch (kind)
+                {
+                    case IconKind.SpeakerZeroBars:
+                        waveBars = 0;
+                        break;
+                    case IconKind.SpeakerOneBar:
+                        waveBars = 1;
+                        break;
+                    case IconKind.SpeakerTwoBars:
+                    case IconKind.SpeakerThreeBars:
+                        waveBars = 2;
+                        break;
+                    default:
+                        waveBars = 2;
+                        break;
+                }
+
+                return IconHelper.CreateToneLuxTrayIcon(size, strokeColor, waveBars, isMuted);
             }
+
+            kind = IconKind.EarTrumpet;
 
             try
             {

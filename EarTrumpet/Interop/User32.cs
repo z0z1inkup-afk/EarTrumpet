@@ -39,7 +39,10 @@ namespace EarTrumpet.Interop
             SWP_NOMOVE = 0x0002,
             SWP_NOZORDER = 0x0004,
             SWP_NOACTIVATE = 0x0010,
+            SWP_SHOWWINDOW = 0x0040,
         }
+
+        internal static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
 
         [DllImport("user32.dll", PreserveSig = true)]
         public static extern bool SetWindowPos(

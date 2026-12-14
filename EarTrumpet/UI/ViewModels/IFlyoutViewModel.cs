@@ -13,5 +13,6 @@ namespace EarTrumpet.UI.ViewModels
 
         void ChangeState(FlyoutViewState state);
         void UpdateWindowPos(double top, double left, double height, double width);
+        void RefreshBrightness();
     }
 }
